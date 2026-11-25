@@ -9,6 +9,7 @@ import {
   AUTO_CONTINUE_PROMPT,
   useAutoContinue,
   MAX_AUTO_CONTINUES,
+  MAX_SIGNALLESS_ERROR_CONTINUES,
 } from "../useAutoContinue";
 import type { UseAutoContinueParams } from "../useAutoContinue";
 
@@ -68,6 +69,111 @@ describe("useAutoContinue", () => {
 
   afterEach(() => {
     jest.useRealTimers();
+  });
+
+  it("does not reuse another chat's activity to retry an immediate failure", () => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({ status: "streaming", sendMessage });
+    const { result, rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    act(() => {
+      result.current.setDataStream([
+        { type: "data-context-usage", data: {}, __chatId: "chat-1" },
+      ] as any);
+    });
+    rerender({ ...initial, chatId: "chat-2", status: "ready" });
+    rerender({ ...initial, chatId: "chat-2", status: "error" });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(result.current.isAutoResuming).toBe(false);
+  });
+
+  it("does not replay an old continuation signal after a manual reset", () => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({ status: "streaming", sendMessage });
+    const { result, rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    const parts = pushAutoContinue(result);
+    act(() => {
+      result.current.resetAutoContinueCount();
+    });
+    act(() => {
+      result.current.setDataStream([
+        ...parts,
+        { type: "data-context-usage", data: {} },
+      ] as any);
+    });
+    rerender({ ...initial, status: "ready" });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("bounds consecutive signal-less error retries", () => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({ status: "submitted", sendMessage });
+    const { rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    for (let i = 0; i <= MAX_SIGNALLESS_ERROR_CONTINUES; i++) {
+      rerender({ ...initial, status: "submitted" });
+      act(() => {
+        jest.advanceTimersByTime(30_000);
+      });
+      rerender({ ...initial, status: "error" });
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+    }
+    expect(sendMessage).toHaveBeenCalledTimes(MAX_SIGNALLESS_ERROR_CONTINUES);
+  });
+
+  it("resets the continuation counter and cancels queued work on chat changes", () => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({ sendMessage });
+    const { result, rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    pushAutoContinue(result);
+    expect(result.current.autoContinueCount).toBe(1);
+    rerender({ ...initial, chatId: "chat-2" });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+    expect(result.current.autoContinueCount).toBe(0);
+    expect(result.current.isAutoResuming).toBe(false);
+    expect(result.current.isAutoContinuing).toBe(false);
+  });
+
+  it("still accepts a new signal after a manual reset and stream clear", () => {
+    const sendMessage = jest.fn();
+    const { result } = renderHook(
+      () => useTestHarness(buildParams({ sendMessage })),
+      { wrapper: createWrapper() },
+    );
+    pushAutoContinue(result);
+    act(() => {
+      result.current.resetAutoContinueCount();
+    });
+    act(() => {
+      result.current.setDataStream([]);
+    });
+    pushAutoContinue(result);
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    expect(result.current.autoContinueCount).toBe(1);
   });
 
   it("does not lose a queued handoff when trailing stream metadata arrives", () => {

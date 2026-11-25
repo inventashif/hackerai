@@ -14,6 +14,11 @@ It does not remove platform timeouts or run a request indefinitely.
   cancellation, mode change or new user submission wins over an old timer.
 - Cleared/replaced stream buffers reset their processed cursor. Chat changes
   and unmount still cancel pending timers.
+- Chat changes clear activity, elapsed-run timing, and continuation counters.
+  A previous chat's progress cannot justify retrying a new chat's failed request.
+- Manual submission/reset clears activity and timing but preserves the consumed
+  stream cursor until the buffer is cleared. Old handoff signals are not replayed
+  when new metadata is appended to a retained buffer.
 - Both the in-process backend and Trigger worker classify elapsed timeouts as
   resumable. Budget/spending caps, user cancellation and loop-detection stops
   take precedence, even when a timeout/context flag was also set.
@@ -48,6 +53,8 @@ The regression suite uses fake timers and mock sends, including the existing
 10,000-handoff ceiling test. It consumes no model/provider credits. It covers
 trailing metadata, duplicate signals, delayed manual stop, mode changes, new
 user submissions, unmount, cleared buffers, natural completion, and safety stops.
+It also covers cross-chat activity isolation, manual-reset signal replay, and
+the three-retry ceiling for consecutive signal-less stream errors.
 
 For a live validation, use a disposable authorized task and watch an automatic
 handoff retain the selected model/environment and saved progress. Stop must

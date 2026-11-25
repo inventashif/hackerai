@@ -105,8 +105,18 @@ export function useAutoContinue({
     pendingAutoContinueRef.current = false;
     lastProcessedIndexRef.current = 0;
     errorChainCountRef.current = 0;
+    sawActivityRef.current = false;
+    runStartedAtRef.current = 0;
+    autoContinueCountRef.current = 0;
+    setAutoContinueCount(0);
+    setIsAutoResuming(false);
     clearAutoContinueLifecycle();
-  }, [chatId, clearAutoContinueLifecycle]);
+  }, [
+    chatId,
+    clearAutoContinueLifecycle,
+    setAutoContinueCount,
+    setIsAutoResuming,
+  ]);
 
   // Detect data-auto-continue signal and immediately mark pending
   useEffect(() => {
@@ -328,8 +338,12 @@ export function useAutoContinue({
   const resetAutoContinueCount = useCallback(() => {
     autoContinueCountRef.current = 0;
     pendingAutoContinueRef.current = false;
-    lastProcessedIndexRef.current = 0;
+    // Keep the consumed cursor: the shared buffer may still contain the last
+    // run's signal. A later append must not replay it after a manual reset.
+    // The stream effect resets the cursor if that buffer is actually cleared.
     errorChainCountRef.current = 0;
+    sawActivityRef.current = false;
+    runStartedAtRef.current = 0;
     clearAutoContinueLifecycle();
     setIsAutoResuming(false);
     setAutoContinueCount(0);
