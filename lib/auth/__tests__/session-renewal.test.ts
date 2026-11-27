@@ -4,6 +4,7 @@ import { POST } from "@/app/api/auth/session/route";
 import { PERSONAL_COOKIE_NAME } from "../personal-mode";
 import { SESSION_SECONDS } from "../login-security";
 import {
+  PersonalSessionInvalidError,
   verifyPersonalSessionToken,
   signPersonalSessionToken,
 } from "../personal-jwt";
@@ -11,6 +12,7 @@ import { getConvexClient } from "@/lib/db/convex-client";
 
 jest.mock("@/lib/db/convex-client", () => ({ getConvexClient: jest.fn() }));
 jest.mock("../personal-jwt", () => ({
+  PersonalSessionInvalidError: class PersonalSessionInvalidError extends Error {},
   verifyPersonalSessionToken: jest.fn(),
   signPersonalSessionToken: jest.fn(),
   serializePersonalSessionCookie: (token: string) =>
@@ -76,5 +78,12 @@ describe("session activity endpoint", () => {
     const response = await POST(request());
     expect(response.status).toBe(503);
     expect(response.headers.has("set-cookie")).toBe(false);
+  });
+  it("answers 401, not 503, when the session is invalid or revoked", async () => {
+    verify.mockRejectedValueOnce(new PersonalSessionInvalidError());
+    const response = await POST(request());
+    expect(response.status).toBe(401);
+    expect(response.headers.has("set-cookie")).toBe(false);
+    expect(mutation).not.toHaveBeenCalled();
   });
 });

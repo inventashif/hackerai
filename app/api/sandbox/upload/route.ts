@@ -2,47 +2,19 @@ import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getUserID } from "@/lib/auth/get-user-id";
-import { isPersonalMode } from "@/lib/auth/personal-mode";
 import {
   usesRemoteFileSystem,
   vmFileUrl,
 } from "@/lib/file-explorer/vm-storage";
+import {
+  allowedRoots,
+  corsHeaders as corsHeadersFor,
+  isPathAllowed,
+} from "@/lib/file-explorer/path-policy";
+
+const corsHeaders = () => corsHeadersFor("PUT, POST, OPTIONS");
 
 const MAX_SANDBOX_FILE_SIZE = 500 * 1024 * 1024; // 500 MB max for sandbox uploads
-
-function allowedRoots(): string[] {
-  const roots: string[] = [];
-  roots.push("/tmp");
-  roots.push("/home/user");
-  roots.push("/workspace");
-  roots.push("/app/workspace");
-  if (process.env.LOCAL_STORAGE_DIR)
-    roots.push(path.resolve(process.env.LOCAL_STORAGE_DIR));
-  if (isPersonalMode()) {
-    const home = process.env.HOME;
-    if (home) roots.push(path.resolve(home));
-    roots.push(process.cwd());
-    roots.push("/");
-  }
-  return roots.map((r) => path.resolve(r));
-}
-
-function isPathAllowed(p: string, roots: string[]): boolean {
-  const resolved = path.resolve(p);
-  if (roots.includes(path.resolve("/"))) return !resolved.includes("\0");
-  for (const root of roots) {
-    if (resolved === root || resolved.startsWith(root + path.sep)) return true;
-  }
-  return false;
-}
-
-function corsHeaders(): Record<string, string> {
-  return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "PUT, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-  };
-}
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders() });

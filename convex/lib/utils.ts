@@ -3,8 +3,18 @@ import type { DataModel } from "../_generated/dataModel";
 import { Id } from "../_generated/dataModel";
 import type { RetainedTailDoc } from "./retainedTail";
 
+/** Length-independent, constant-time string comparison (Convex runtime has no node:crypto). */
+function constantTimeEqual(a: string, b: string): boolean {
+  let diff = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let i = 0; i < length; i++)
+    diff |= (a.charCodeAt(i) || 0) ^ (b.charCodeAt(i) || 0);
+  return diff === 0;
+}
+
 export function validateServiceKey(serviceKey: string): void {
-  if (serviceKey !== process.env.CONVEX_SERVICE_ROLE_KEY) {
+  const expected = process.env.CONVEX_SERVICE_ROLE_KEY;
+  if (!expected || !constantTimeEqual(serviceKey, expected)) {
     throw new Error("Unauthorized: Invalid service key");
   }
 }

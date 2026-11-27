@@ -1,12 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
-import { promises as fs } from "node:fs";
+import { promises as fs, createReadStream } from "node:fs";
 import path from "node:path";
+import { Readable } from "node:stream";
 import { getUserID } from "@/lib/auth/get-user-id";
-import { isPersonalMode } from "@/lib/auth/personal-mode";
 import {
   usesRemoteFileSystem,
   vmFileUrl,
 } from "@/lib/file-explorer/vm-storage";
+import {
+  allowedRoots,
+  contentDisposition,
+  corsHeaders as corsHeadersFor,
+  isPathAllowed,
+} from "@/lib/file-explorer/path-policy";
+
+const corsHeaders = () => corsHeadersFor("GET, OPTIONS");
 
 const TEXT_EXTENSIONS = new Set([
   ".txt",
@@ -68,40 +76,6 @@ function mimeForPath(filePath: string): string {
   return map[ext] ?? "application/octet-stream";
 }
 
-function allowedRoots(): string[] {
-  const roots: string[] = [];
-  roots.push("/tmp");
-  roots.push("/home/user");
-  roots.push("/workspace");
-  roots.push("/app/workspace");
-  if (process.env.LOCAL_STORAGE_DIR)
-    roots.push(path.resolve(process.env.LOCAL_STORAGE_DIR));
-  if (isPersonalMode()) {
-    const home = process.env.HOME;
-    if (home) roots.push(path.resolve(home));
-    roots.push(process.cwd());
-    roots.push("/");
-  }
-  return roots.map((r) => path.resolve(r));
-}
-
-function isPathAllowed(p: string, roots: string[]): boolean {
-  const resolved = path.resolve(p);
-  if (roots.includes(path.resolve("/"))) return !resolved.includes("\0");
-  for (const root of roots) {
-    if (resolved === root || resolved.startsWith(root + path.sep)) return true;
-  }
-  return false;
-}
-
-function corsHeaders(): Record<string, string> {
-  return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-  };
-}
-
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders() });
 }
@@ -131,7 +105,10 @@ export async function GET(req: NextRequest) {
   }
 
   if (!isPathAllowed(rawPath, allowedRoots())) {
-    return NextResponse.json({ error: "Path not allowed" }, { status: 403 });
+    return NextResponse.json(
+      { error: "Path not allowed" },
+      { status: 403, headers: corsHeaders() },
+    );
   }
   if (usesRemoteFileSystem()) {
     return proxyDownloadFromVMSandbox(req, rawPath);
@@ -210,25 +187,29 @@ async function readFromLocalFS(req: NextRequest, rawPath: string) {
     }
   }
 
-  const data = await fs.readFile(resolved);
   const headers: Record<string, string> = {
     ...corsHeaders(),
     "Content-Type": mime,
-    "Content-Length": String(data.byteLength),
+    "Content-Length": String(stat.size),
     "Cache-Control": "private, max-age=60",
+    "X-Content-Type-Options": "nosniff",
   };
+  // Files come from the sandbox and may be attacker-influenced. Served from the
+  // app origin, HTML/SVG could otherwise run script with the owner's session.
+  // PDFs are exempt because browser PDF viewers refuse sandboxed documents.
+  if (!isPdf)
+    headers["Content-Security-Policy"] = "sandbox; default-src 'none'";
   if (download) {
-    headers["Content-Disposition"] =
-      `attachment; filename="${basename.replace(/"/g, '\\"')}"`;
-  } else if (isPdf) {
-    headers["Content-Disposition"] =
-      `inline; filename="${basename.replace(/"/g, '\\"')}"`;
-  } else if (!isText && !mime.startsWith("image/")) {
-    headers["Content-Disposition"] =
-      `inline; filename="${basename.replace(/"/g, '\\"')}"`;
+    headers["Content-Disposition"] = contentDisposition("attachment", basename);
+  } else if (isPdf || (!isText && !mime.startsWith("image/"))) {
+    headers["Content-Disposition"] = contentDisposition("inline", basename);
   }
 
-  return new NextResponse(new Uint8Array(data), { headers });
+  // Stream instead of buffering the whole file (up to 500 MB) in memory.
+  const stream = Readable.toWeb(
+    createReadStream(resolved),
+  ) as ReadableStream<Uint8Array>;
+  return new NextResponse(stream, { headers });
 }
 
 async function proxyDownloadFromVMSandbox(req: NextRequest, rawPath: string) {

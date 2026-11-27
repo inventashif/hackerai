@@ -111,6 +111,7 @@ import {
 import { parseRateLimitWarning } from "@/lib/utils/parse-rate-limit-warning";
 import { formatTaskUiCopy } from "@/app/utils/task-ui-copy";
 import { finalizeNewChatRoute } from "./chat-route";
+import { isAgentContinuationTakenError } from "@/lib/chat/auto-continue";
 
 import { HackingSuggestions } from "./HackingSuggestions";
 
@@ -749,6 +750,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
 
   // Ref for setMessages — needed by DefaultChatTransport which is created before useChat returns
   const setMessagesRef = useRef<(messages: any[]) => void>(() => {});
+  const resumeStreamRef = useRef<() => Promise<void> | void>(() => {});
 
   // Default transport (OpenRouter) - stored in ref since it's created before useChat
   const transportRef = useRef(
@@ -1043,6 +1045,15 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
       setIsAutoResuming(false);
       setAwaitingServerChat(false);
       dispatchStreaming({ type: "RESET_ON_FINISH" });
+      // The VM agent worker continued this run first (e.g. the tab was
+      // asleep). Not an error: attach to the worker's live segment instead.
+      if (isAgentContinuationTakenError(error)) {
+        setTimeout(() => {
+          if (isChatMountedRef.current && activeChatIdRef.current === chatId)
+            void resumeStreamRef.current();
+        }, 1500);
+        return;
+      }
       const structuredStreamError = deserializeChatSDKErrorFromStream(error);
       const displayError = structuredStreamError ?? error;
       if (displayError instanceof ChatSDKError) {
@@ -1089,6 +1100,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
 
   // Keep refs in sync so closures read latest values
   setMessagesRef.current = setMessages;
+  resumeStreamRef.current = resumeStream;
   messagesRef.current = messages;
 
   useEffect(() => {

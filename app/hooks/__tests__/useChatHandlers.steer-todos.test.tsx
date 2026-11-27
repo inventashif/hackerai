@@ -182,10 +182,20 @@ describe("useChatHandlers steer todo handoff", () => {
 
   it("deletes a persisted trailing response before retrying it", async () => {
     const regenerate = jest.fn();
+    // A reply without tool progress is regenerated; one with tool progress is
+    // continued instead (covered by the retry-continue path).
+    const noProgressMessages: ChatMessage[] = [
+      messages[0],
+      {
+        id: "assistant-1",
+        role: "assistant",
+        parts: [{ type: "text", text: "Partial answer" }],
+      },
+    ];
     const { result } = renderHook(() =>
       useChatHandlers({
         chatId: "chat-1",
-        messages,
+        messages: noProgressMessages,
         sendMessage: mockSendMessage,
         stop: mockStop,
         regenerate,

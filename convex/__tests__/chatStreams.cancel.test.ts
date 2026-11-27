@@ -52,7 +52,10 @@ const todos = [
   },
 ];
 
-const makeCtx = (chat: Record<string, unknown>) => {
+const makeCtx = (
+  chat: Record<string, unknown>,
+  continuation: Record<string, unknown> | null = null,
+) => {
   const patch = jest.fn(async () => undefined);
   const runAfter = jest.fn(async () => undefined);
   const first = jest.fn(async () => chat);
@@ -69,7 +72,11 @@ const makeCtx = (chat: Record<string, unknown>) => {
       },
       db: {
         patch,
-        query: jest.fn(() => ({ withIndex })),
+        query: jest.fn((table: string) =>
+          table === "agent_continuations"
+            ? { withIndex: () => ({ unique: async () => continuation }) }
+            : { withIndex },
+        ),
       },
       scheduler: { runAfter },
     } as any,
@@ -111,6 +118,21 @@ describe("cancelStreamFromClient", () => {
       0,
       "internal.redisPubsub.publishCancellation",
       { chatId: "chat-1", skipSave: undefined },
+    );
+  });
+
+  it("cancels a continuation queued for the VM agent worker", async () => {
+    const { cancelStreamFromClient } = await import("../chatStreams");
+    const { ctx, patch } = makeCtx(
+      { _id: "chat-doc-1", id: "chat-1", user_id: "user-1" },
+      { _id: "continuation-1", state: "pending" },
+    );
+
+    await cancelStreamFromClient.handler(ctx, { chatId: "chat-1" });
+
+    expect(patch).toHaveBeenCalledWith(
+      "continuation-1",
+      expect.objectContaining({ state: "done" }),
     );
   });
 

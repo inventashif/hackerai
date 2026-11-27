@@ -1,4 +1,4 @@
-import { createPrivateKey, createPublicKey } from "node:crypto";
+import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { exportJWK, SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { loginStore, SESSION_SECONDS } from "./login-security";
@@ -56,9 +56,32 @@ function getPublicKeyPem(): string {
   return pem;
 }
 
+/** Thrown when a session token is invalid, expired, or revoked (not a backend failure). */
+export class PersonalSessionInvalidError extends Error {
+  constructor(message = "Invalid session") {
+    super(message);
+    this.name = "PersonalSessionInvalidError";
+  }
+}
+
+// Parsing PEM into a KeyObject is relatively costly and happens on every
+// authenticated request. Cache by PEM text so a changed key is picked up.
+const keyCache = new Map<string, KeyObject>();
+function cachedKey(pem: string, kind: "private" | "public"): KeyObject {
+  const cacheKey = `${kind}:${pem}`;
+  let key = keyCache.get(cacheKey);
+  if (!key) {
+    key = kind === "private" ? createPrivateKey(pem) : createPublicKey(pem);
+    if (keyCache.size >= 8) keyCache.clear();
+    keyCache.set(cacheKey, key);
+  }
+  return key;
+}
+const privateKey = () => cachedKey(getPrivateKeyPem(), "private");
+const publicKey = () => cachedKey(getPublicKeyPem(), "public");
+
 export async function getPersonalJwks() {
-  const publicKey = createPublicKey(getPublicKeyPem());
-  const jwk = await exportJWK(publicKey);
+  const jwk = await exportJWK(publicKey());
   return {
     keys: [
       {
@@ -72,7 +95,6 @@ export async function getPersonalJwks() {
 }
 
 export async function signPersonalAccessToken(): Promise<string> {
-  const privateKey = createPrivateKey(getPrivateKeyPem());
   const issuer = getPersonalJwtIssuer();
   const audience = getPersonalJwtAudience();
   const email = getPersonalUserEmail();
@@ -92,14 +114,13 @@ export async function signPersonalAccessToken(): Promise<string> {
     .setAudience(audience)
     .setIssuedAt()
     .setExpirationTime(JWT_TTL)
-    .sign(privateKey);
+    .sign(privateKey());
 }
 
 export async function verifyPersonalAccessToken(
   token: string,
 ): Promise<JWTPayload> {
-  const publicKey = createPublicKey(getPublicKeyPem());
-  const { payload } = await jwtVerify(token, publicKey, {
+  const { payload } = await jwtVerify(token, publicKey(), {
     issuer: getPersonalJwtIssuer(),
     audience: getPersonalJwtAudience(),
     algorithms: [JWT_ALG],
@@ -128,32 +149,46 @@ export async function signPersonalSessionToken(
     .setAudience(`${getPersonalJwtAudience()}:session`)
     .setIssuedAt()
     .setExpirationTime(`${SESSION_SECONDS}s`)
-    .sign(createPrivateKey(getPrivateKeyPem()));
+    .sign(privateKey());
 }
 
-export async function verifyPersonalSessionToken(
+/** Verifies signature and claims only; does not consult the session store. */
+export async function verifyPersonalSessionSignature(
   token: string,
-): Promise<JWTPayload> {
-  const { payload } = await jwtVerify(
-    token,
-    createPublicKey(getPublicKeyPem()),
-    {
+): Promise<JWTPayload & { jti: string }> {
+  let payload: JWTPayload;
+  try {
+    ({ payload } = await jwtVerify(token, publicKey(), {
       issuer: getPersonalJwtIssuer(),
       audience: `${getPersonalJwtAudience()}:session`,
       algorithms: [JWT_ALG],
       requiredClaims: ["exp", "iat", "sub", "jti"],
       maxTokenAge: `${SESSION_SECONDS}s`,
-    },
-  );
+    }));
+  } catch {
+    throw new PersonalSessionInvalidError();
+  }
   if (
     payload.sub !== PERSONAL_USER_ID ||
     payload.purpose !== "browser-session" ||
     payload.auth_version !== 2 ||
     !payload.jti
   )
-    throw new Error("Invalid session");
+    throw new PersonalSessionInvalidError();
+  return payload as JWTPayload & { jti: string };
+}
+
+/**
+ * Verifies the session token and that the session is still live in Convex.
+ * Throws PersonalSessionInvalidError for bad/expired/revoked sessions; store
+ * failures propagate unchanged so callers can answer 503 instead of 401.
+ */
+export async function verifyPersonalSessionToken(
+  token: string,
+): Promise<JWTPayload & { jti: string }> {
+  const payload = await verifyPersonalSessionSignature(token);
   if (!(await loginStore("validSession", { sessionId: payload.jti })))
-    throw new Error("Session expired or revoked");
+    throw new PersonalSessionInvalidError("Session expired or revoked");
   return payload;
 }
 

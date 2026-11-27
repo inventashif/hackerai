@@ -1,5 +1,5 @@
 // Run on the sandbox VM, behind its existing HTTPS reverse proxy.
-// File bytes never pass through Vercel or Convex, and never leave VM disk storage.
+// Modern clients send file bytes straight here; they never leave VM disk storage.
 import http from "node:http";
 import path from "node:path";
 import { promises as fs, createWriteStream, constants } from "node:fs";
@@ -72,11 +72,34 @@ async function uploadPath(rawPath, root) {
   return resolved;
 }
 
-export function createGateway({ secret, origin, root = "/upload" }) {
+// Resolve symlinks so a link cannot point a read at a denied location. The
+// returned path is fully resolved; open it with O_NOFOLLOW to close the race.
+async function readablePath(rawPath, denyRoots) {
+  const resolved = await fs.realpath(path.resolve(rawPath));
+  if (denyRoots.some((denied) => inside(denied, resolved))) {
+    const error = new Error("Path not allowed");
+    error.code = "EACCES";
+    throw error;
+  }
+  return resolved;
+}
+
+export function createGateway({
+  secret,
+  origin,
+  root = "/upload",
+  denyRoots = [],
+}) {
+  // Normalize once; realpath where possible so comparisons match readablePath.
+  const denied = Promise.all(
+    denyRoots.map((entry) =>
+      fs.realpath(path.resolve(entry)).catch(() => path.resolve(entry)),
+    ),
+  );
   return http.createServer(async (req, res) => {
     const headers = {
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, PUT, POST, HEAD, DELETE, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, PUT, HEAD, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type",
       "Access-Control-Expose-Headers": "Content-Length",
       "Cache-Control": "no-store",
@@ -114,7 +137,7 @@ export function createGateway({ secret, origin, root = "/upload" }) {
     let temporary;
     try {
       if (claims.operation === "list") {
-        const rootPath = path.resolve(claims.path);
+        const rootPath = await readablePath(claims.path, await denied);
         const dirents = await fs.readdir(rootPath, { withFileTypes: true });
         const entries = await Promise.all(
           dirents.map(async (entry) => {
@@ -171,9 +194,10 @@ export function createGateway({ secret, origin, root = "/upload" }) {
         return json(200, { success: true });
       }
       // Open first and stat the same descriptor; only regular files may be read.
+      const readPath = await readablePath(claims.path, await denied);
       const handle = await fs.open(
-        claims.path,
-        constants.O_RDONLY | constants.O_NONBLOCK,
+        readPath,
+        constants.O_RDONLY | constants.O_NONBLOCK | constants.O_NOFOLLOW,
       );
       try {
         const stat = await handle.stat();
@@ -206,12 +230,17 @@ export function createGateway({ secret, origin, root = "/upload" }) {
       }
     } catch (error) {
       if (!res.headersSent && !res.destroyed)
-        json(error.code === "ENOENT" ? 404 : 400, {
-          error:
-            error.code === "ENOENT"
-              ? "File not found on VM"
-              : "VM file operation failed",
-        });
+        json(
+          error.code === "ENOENT" ? 404 : error.code === "EACCES" ? 403 : 400,
+          {
+            error:
+              error.code === "ENOENT"
+                ? "File not found on VM"
+                : error.code === "EACCES"
+                  ? "Path not allowed"
+                  : "VM file operation failed",
+          },
+        );
     } finally {
       if (temporary) await fs.rm(temporary, { force: true }).catch(() => {});
     }
@@ -224,9 +253,19 @@ if (process.argv[1] === new URL(import.meta.url).pathname) {
     process.env.CENTRIFUGO_TOKEN_SECRET;
   if (!secret) throw new Error("VM file signing key is required");
   await fs.mkdir("/upload", { recursive: true });
+  // Never serve the gateway's own config (it holds the signing key) or SSH
+  // material, even with a validly signed ticket. Extra roots: VM_FILES_DENY_ROOTS
+  // as a colon-separated list.
+  const home = process.env.HOME || "/home/azureuser";
   const server = createGateway({
     secret,
     origin: process.env.VM_APP_ORIGIN || "https://inventashif.tech",
+    denyRoots: [
+      path.dirname(new URL(import.meta.url).pathname),
+      path.join(home, ".ssh"),
+      "/etc/ssh",
+      ...(process.env.VM_FILES_DENY_ROOTS || "").split(":").filter(Boolean),
+    ],
   });
   server.requestTimeout = 60 * 60_000;
   server.listen(Number(process.env.VM_FILES_PORT || 9002), "127.0.0.1");

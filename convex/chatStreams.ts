@@ -160,6 +160,18 @@ export const cancelStreamFromClient = mutation({
       });
     }
 
+    // A user Stop also cancels any continuation owed to the VM agent worker,
+    // including one queued between segments while no stream is active.
+    const continuation = await ctx.db
+      .query("agent_continuations")
+      .withIndex("by_chat_id", (q) => q.eq("chat_id", args.chatId))
+      .unique();
+    if (continuation && continuation.state !== "done")
+      await ctx.db.patch(continuation._id, {
+        state: "done",
+        updated_at: Date.now(),
+      });
+
     // Publish cancellation to Redis for instant backend notification
     // This runs async and doesn't block the mutation response
     await ctx.scheduler.runAfter(0, internal.redisPubsub.publishCancellation, {

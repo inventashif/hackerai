@@ -2,55 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { getUserID } from "@/lib/auth/get-user-id";
-import { isPersonalMode } from "@/lib/auth/personal-mode";
 import {
   usesRemoteFileSystem,
   vmFileUrl,
 } from "@/lib/file-explorer/vm-storage";
+import {
+  allowedRoots,
+  corsHeaders as corsHeadersFor,
+  isPathAllowed,
+} from "@/lib/file-explorer/path-policy";
+
+const corsHeaders = () => corsHeadersFor("GET, OPTIONS");
 import type { FileTreeEntry } from "@/lib/file-explorer/types";
-
-// Allowed roots: in personal mode allow any path under HOME or cwd;
-// in production restrict to workspace volumes.
-function allowedRoots(): string[] {
-  const roots: string[] = [];
-  // Prioritize /tmp as it's more likely to exist
-  roots.push("/tmp");
-  // In Docker self-host, workspace is mounted at /home/user or /workspace
-  roots.push("/home/user");
-  roots.push("/workspace");
-  roots.push("/app/workspace");
-  // Always allow Next.js local storage dir
-  if (process.env.LOCAL_STORAGE_DIR) {
-    roots.push(path.resolve(process.env.LOCAL_STORAGE_DIR));
-  }
-  if (isPersonalMode()) {
-    const home = process.env.HOME;
-    if (home) roots.push(path.resolve(home));
-    roots.push(process.cwd());
-    // Also allow listing from /
-    roots.push("/");
-  }
-  return roots.map((r) => path.resolve(r));
-}
-
-function isPathAllowed(requested: string, roots: string[]): boolean {
-  const resolved = path.resolve(requested);
-  // Personal mode with "/" root allows everything that is a valid absolute
-  // path and does not contain null bytes.
-  if (roots.includes(path.resolve("/"))) return !resolved.includes("\0");
-  for (const root of roots) {
-    if (resolved === root || resolved.startsWith(root + path.sep)) return true;
-  }
-  return false;
-}
-
-function corsHeaders(): Record<string, string> {
-  return {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, OPTIONS",
-    "Access-Control-Allow-Headers": "Content-Type, Authorization",
-  };
-}
 
 export async function OPTIONS() {
   return new NextResponse(null, { status: 204, headers: corsHeaders() });

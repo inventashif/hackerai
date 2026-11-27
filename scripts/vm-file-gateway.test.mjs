@@ -150,3 +150,44 @@ test("lists actual VM directory entries including names with spaces and symlinks
     404,
   );
 });
+
+test("deny roots block read, stat and list, including via symlinks", async () => {
+  const secretDir = path.join(root, "secret-config");
+  await fs.mkdir(secretDir);
+  await fs.writeFile(path.join(secretDir, "gateway.env"), "KEY=value");
+  await fs.symlink(
+    path.join(secretDir, "gateway.env"),
+    path.join(root, "innocent-link"),
+  );
+  const guarded = createGateway({
+    secret,
+    root,
+    origin: "https://app.example",
+    denyRoots: [secretDir],
+  });
+  await new Promise((resolve) => guarded.listen(0, "127.0.0.1", resolve));
+  const guardedBase = `http://127.0.0.1:${guarded.address().port}`;
+  const at = (operation, filePath) =>
+    `${guardedBase}/vm-files?ticket=${ticket(operation, filePath)}`;
+  try {
+    const file = path.join(secretDir, "gateway.env");
+    assert.equal((await fetch(at("read", file))).status, 403);
+    assert.equal(
+      (await fetch(at("stat", file), { method: "HEAD" })).status,
+      403,
+    );
+    assert.equal((await fetch(at("list", secretDir))).status, 403);
+    assert.equal(
+      (await fetch(at("read", path.join(root, "innocent-link")))).status,
+      403,
+    );
+    const allowed = path.join(root, "allowed.txt");
+    await fs.writeFile(allowed, "ok");
+    const response = await fetch(at("read", allowed));
+    assert.equal(response.status, 200);
+    assert.equal(await response.text(), "ok");
+  } finally {
+    guarded.closeAllConnections();
+    await new Promise((resolve) => guarded.close(resolve));
+  }
+});

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { PERSONAL_COOKIE_NAME, isPersonalMode } from "@/lib/auth/personal-mode";
 import { loginStore, sameOrigin } from "@/lib/auth/login-security";
 import {
+  PersonalSessionInvalidError,
   serializePersonalSessionCookie,
   signPersonalSessionToken,
   verifyPersonalSessionToken,
@@ -26,20 +27,27 @@ export async function POST(request: NextRequest) {
     const payload = await verifyPersonalSessionToken(token);
     // A second atomic check prevents a concurrent logout/expiry from being
     // resurrected between validation and renewal. Never create a replacement.
-    if (!(await loginStore("touchSession", { sessionId: payload.jti! })))
+    if (!(await loginStore("touchSession", { sessionId: payload.jti })))
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401, headers },
       );
-    const renewed = await signPersonalSessionToken(payload.jti!);
+    const renewed = await signPersonalSessionToken(payload.jti);
     const response = NextResponse.json({ success: true }, { headers });
     response.headers.append(
       "Set-Cookie",
       serializePersonalSessionCookie(renewed),
     );
     return response;
-  } catch {
+  } catch (error) {
     // No cookie is issued on invalid sessions or backend/signing failures.
+    // A dead session is a 401 so the client stops retrying; anything else is
+    // transient and stays 503.
+    if (error instanceof PersonalSessionInvalidError)
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers },
+      );
     return NextResponse.json(
       { error: "Session renewal unavailable" },
       { status: 503, headers },

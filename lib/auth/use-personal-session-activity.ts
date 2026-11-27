@@ -31,7 +31,9 @@ export function usePersonalSessionActivity(enabled: boolean) {
           credentials: "include",
           cache: "no-store",
         });
-        if (!response.ok) pending = true;
+        // 401 means the session is gone; retrying cannot revive it. The next
+        // navigation will route to login. Retry only transient failures.
+        if (!response.ok && response.status !== 401) pending = true;
       } catch {
         pending = true; // Retry only on subsequent activity/reconnect.
       } finally {

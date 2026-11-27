@@ -5,6 +5,7 @@ import {
   verifyPersonalSessionToken,
 } from "./personal-jwt";
 import { createPersonalAuth, type PersonalAuth } from "./personal-user";
+import { isAgentWorkerRequest } from "./agent-worker";
 
 type AuthkitOptions = {
   redirectUri?: string;
@@ -52,7 +53,10 @@ export async function authkit(
 }> {
   const token = await resolveTokenFromRequest(request);
   let session: PersonalAuth | { user: null } = { user: null };
-  if (token) {
+  if (isAgentWorkerRequest(request)) {
+    // The VM agent worker acts as the single owner, on worker routes only.
+    session = createPersonalAuth(await signPersonalAccessToken());
+  } else if (token) {
     try {
       session = await authFromToken(token);
     } catch {

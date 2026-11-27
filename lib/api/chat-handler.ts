@@ -193,6 +193,13 @@ import {
 } from "@/lib/api/chat-request-validation";
 import { resolveProjectExecutionContext } from "@/lib/chat/project-context";
 import { isAgentMode } from "@/lib/utils/mode-helpers";
+import {
+  AgentContinuationTakenError,
+  beginAgentTurn,
+  finishAgentTurn,
+} from "@/lib/api/agent-continuation";
+import { isAgentWorkerRequest } from "@/lib/auth/agent-worker";
+import { AGENT_CONTINUATION_TAKEN_CODE } from "@/lib/chat/auto-continue";
 import { areNotesEnabled } from "@/lib/notes/gate";
 import {
   createAgentStream,
@@ -330,6 +337,30 @@ export const createChatHandler = () => {
       await assertUserCanMakeCostIncurringRequest(userId);
       usageRefundTracker.setUser(userId, subscription, organizationId);
       assertChatModeAccess({ mode, subscription });
+      // Server-side run state for the VM agent worker. An auto-continue turn
+      // must win the atomic claim, so the browser and the worker can never
+      // both continue the same run.
+      try {
+        await beginAgentTurn({
+          chatId,
+          userId,
+          isAgent: isAgentMode(mode),
+          isAutoContinue: !!isAutoContinue,
+          claimedBy: isAgentWorkerRequest(req) ? "worker" : "browser",
+          rawBody: rawRequestBody,
+        });
+      } catch (error) {
+        if (error instanceof AgentContinuationTakenError)
+          return Response.json(
+            {
+              code: AGENT_CONTINUATION_TAKEN_CODE,
+              message: "This run is already being continued.",
+              reason: error.reason,
+            },
+            { status: 409, headers: { "Cache-Control": "no-store" } },
+          );
+        throw error;
+      }
       if (subscription === "free") {
         const lock = await acquireFreeRunConcurrencyLock(
           freeUsageSubject,
@@ -2541,6 +2572,10 @@ export const createChatHandler = () => {
                         stoppedDueToPostSummarizationIncomplete:
                           state.stoppedDueToPostSummarizationIncomplete,
                       });
+                    // Record the owed continuation before signalling the
+                    // browser, so whichever driver acts first can claim it.
+                    if (isAgentMode(mode))
+                      await finishAgentTurn(chatId, !!autoContinueStopSource);
                     if (autoContinueStopSource && isAgentMode(mode)) {
                       writeAutoContinue(writer);
                       phLogger.info("Agent auto-continue signaled", {

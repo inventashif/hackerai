@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authkit } from "./personal-authkit";
 import { PERSONAL_ACCESS_TOKEN_HEADER } from "./personal-mode";
 import { sameOrigin } from "./login-security";
+import { isAgentWorkerRequest } from "./agent-worker";
 
 export async function handlePersonalProxy(
   request: NextRequest,
@@ -48,7 +49,13 @@ export async function handlePersonalProxy(
               { status: 401 },
             )
           : NextResponse.redirect(new URL("/login", request.url));
-    } else if (!read && request.method !== "OPTIONS" && !sameOrigin(request)) {
+    } else if (
+      !read &&
+      request.method !== "OPTIONS" &&
+      !sameOrigin(request) &&
+      // Header-secret auth is not ambient, so CSRF origin checks don't apply.
+      !isAgentWorkerRequest(request)
+    ) {
       response = NextResponse.json(
         { error: "Invalid request origin" },
         { status: 403 },

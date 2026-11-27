@@ -1,0 +1,24 @@
+# systemd unit for the HackerAI VM agent worker.
+# Install: sudo cp hackerai-agent-worker.service /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now hackerai-agent-worker
+[Unit]
+Description=HackerAI agent worker (continues Agent runs after the browser closes)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=azureuser
+WorkingDirectory=/home/azureuser/hackerai-agent-worker
+EnvironmentFile=/home/azureuser/hackerai-agent-worker/agent-worker.env
+ExecStart=/usr/local/bin/node /home/azureuser/hackerai-agent-worker/agent-worker.mjs
+Restart=always
+RestartSec=5
+# Let an in-flight segment (max ~5 min on Vercel) finish on restart/deploy.
+TimeoutStopSec=330
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

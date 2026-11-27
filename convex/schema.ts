@@ -103,11 +103,38 @@ const validationConfidenceValidator = v.union(
 
 export default defineSchema({
   personal_login_limits: defineTable({
-    key: v.string(), count: v.number(), reset_at: v.number(),
-  }).index("by_key", ["key"]).index("by_reset", ["reset_at"]),
+    key: v.string(),
+    count: v.number(),
+    reset_at: v.number(),
+  })
+    .index("by_key", ["key"])
+    .index("by_reset", ["reset_at"]),
+  // Server-side agent run continuation state for the VM agent worker.
+  // One row per chat; see convex/agentContinuations.ts.
+  agent_continuations: defineTable({
+    chat_id: v.string(),
+    user_id: v.string(),
+    state: v.union(
+      v.literal("running"),
+      v.literal("pending"),
+      v.literal("claimed"),
+      v.literal("done"),
+    ),
+    body: v.any(),
+    continues: v.number(),
+    error_continues: v.number(),
+    pending_since: v.optional(v.number()),
+    claimed_by: v.optional(v.string()),
+    updated_at: v.number(),
+  })
+    .index("by_chat_id", ["chat_id"])
+    .index("by_state_updated", ["state", "updated_at"]),
   personal_login_sessions: defineTable({
-    session_id: v.string(), expires_at: v.number(),
-  }).index("by_session", ["session_id"]).index("by_expiry", ["expires_at"]),
+    session_id: v.string(),
+    expires_at: v.number(),
+  })
+    .index("by_session", ["session_id"])
+    .index("by_expiry", ["expires_at"]),
   projects: defineTable({
     user_id: v.string(),
     name: v.string(),
@@ -1326,8 +1353,17 @@ export default defineSchema({
     code: v.string(),
     created_by: v.string(),
     created_at: v.number(),
-    tier: v.union(v.literal("pro"), v.literal("pro-plus"), v.literal("ultra"), v.literal("team")),
-    duration_type: v.union(v.literal("hours"), v.literal("days"), v.literal("months")),
+    tier: v.union(
+      v.literal("pro"),
+      v.literal("pro-plus"),
+      v.literal("ultra"),
+      v.literal("team"),
+    ),
+    duration_type: v.union(
+      v.literal("hours"),
+      v.literal("days"),
+      v.literal("months"),
+    ),
     duration_value: v.number(),
     is_redeemed: v.boolean(),
     redeemed_by: v.optional(v.string()),
