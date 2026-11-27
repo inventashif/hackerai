@@ -16,14 +16,20 @@ jest.mock("../MessageItem", () => ({
     message,
     onStartEdit,
     status,
+    finishReason,
   }: {
     canEdit: boolean;
     isEditing: boolean;
     message: ChatMessage;
     onStartEdit: (messageId: string) => void;
     status: string;
+    finishReason?: string;
   }) => (
-    <div data-testid={`message-${message.id}`} data-status={status}>
+    <div
+      data-testid={`message-${message.id}`}
+      data-status={status}
+      data-finish-reason={finishReason}
+    >
       {isEditing ? (
         <div data-testid="message-editor">Editing {message.id}</div>
       ) : canEdit ? (
@@ -162,6 +168,39 @@ function AutoResumeState({
 }
 
 describe("Messages virtualized row invalidation", () => {
+  it("updates the finish notice when only the persisted stop reason changes", () => {
+    const props = {
+      chatId: "chat-1",
+      messages,
+      setMessages: jest.fn(),
+      onRegenerate: jest.fn(),
+      onRetry: jest.fn(),
+      onEditMessage: jest.fn(),
+      status: "ready" as const,
+      error: null,
+      scrollRef: createRef<HTMLElement>(),
+      contentRef: createRef<HTMLElement>(),
+      isMobile: true,
+    };
+    const { rerender } = render(
+      <DataStreamProvider>
+        <Messages {...props} finishReason="timeout" />
+      </DataStreamProvider>,
+    );
+    expect(screen.getByTestId("message-assistant-1")).toHaveAttribute(
+      "data-finish-reason",
+      "timeout",
+    );
+    rerender(
+      <DataStreamProvider>
+        <Messages {...props} finishReason="stop" />
+      </DataStreamProvider>,
+    );
+    expect(screen.getByTestId("message-assistant-1")).toHaveAttribute(
+      "data-finish-reason",
+      "stop",
+    );
+  });
   beforeEach(() => {
     mockLegendListScrollToIndex.mockReset();
     mockLegendListScrollToIndex.mockResolvedValue(undefined);

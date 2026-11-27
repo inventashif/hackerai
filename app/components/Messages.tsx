@@ -740,8 +740,8 @@ export const Messages = ({
   const showPendingAgentReasoning =
     shouldShowLoadingDots && mode === "agent" && !isAutoResuming;
   const timelineExtraData = useMemo(
-    () => ({ editingMessageId, status }),
-    [editingMessageId, status],
+    () => ({ editingMessageId, status, finishReason }),
+    [editingMessageId, status, finishReason],
   );
   const handleToolGroupMount = useCallback(
     (rowId: string) => toolGroupMountStore.markToolGroupMounted(chatId, rowId),

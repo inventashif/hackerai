@@ -31,6 +31,9 @@ It does not remove platform timeouts or run a request indefinitely.
 - Both `timeout` and `preemptive-timeout` are recoverable reason strings, even
   without the original in-memory timer flags. Resume guidance keeps the original
   goal and remaining plan instead of treating a hosting time slice as completion.
+- The virtualized timeline invalidates rows when the saved finish reason changes,
+  even if message content and streaming status are unchanged. Otherwise a completed
+  follow-up can retain the previous run's time-limit/Continue notice indefinitely.
 
 ## Boundaries
 
