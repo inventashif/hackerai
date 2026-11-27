@@ -2,6 +2,7 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { validateServiceKey } from "./lib/utils";
 
+const SESSION_IDLE_MS = 48 * 3600_000;
 // Atomic, shared across all Vercel instances. Never store submitted credentials.
 export const consumeAttempt = mutation({
   args: { serviceKey: v.string(), clientKey: v.string() },
@@ -54,7 +55,7 @@ export const createSession = mutation({
     validateServiceKey(args.serviceKey);
     if (
       args.expiresAt <= Date.now() ||
-      args.expiresAt > Date.now() + 8 * 3600_000
+      args.expiresAt > Date.now() + SESSION_IDLE_MS
     )
       throw new Error("Invalid session expiry");
     const expired = await ctx.db
@@ -88,5 +89,22 @@ export const revokeSession = mutation({
       .withIndex("by_session", (q) => q.eq("session_id", args.sessionId))
       .unique();
     if (row) await ctx.db.delete(row._id);
+  },
+});
+
+// Only explicit browser activity renews a session. Read-only validation and
+// background access-token refreshes must not keep abandoned tabs alive.
+export const touchSession = mutation({
+  args: { serviceKey: v.string(), sessionId: v.string() },
+  handler: async (ctx, args) => {
+    validateServiceKey(args.serviceKey);
+    const now = Date.now();
+    const row = await ctx.db
+      .query("personal_login_sessions")
+      .withIndex("by_session", (q) => q.eq("session_id", args.sessionId))
+      .unique();
+    if (!row || row.expires_at <= now) return false;
+    await ctx.db.patch(row._id, { expires_at: now + SESSION_IDLE_MS });
+    return true;
   },
 });

@@ -7,7 +7,7 @@ import {
 import { makeFunctionReference } from "convex/server";
 import { getConvexClient } from "@/lib/db/convex-client";
 
-export const SESSION_SECONDS = 8 * 3600;
+export const SESSION_SECONDS = 48 * 3600;
 
 export function sameOrigin(request: Request): boolean {
   try {
@@ -83,7 +83,11 @@ export function clientKey(request: Request): string {
 
 export async function loginStore(
   operation:
-    "consumeAttempt" | "createSession" | "validSession" | "revokeSession",
+    | "consumeAttempt"
+    | "createSession"
+    | "validSession"
+    | "revokeSession"
+    | "touchSession",
   args: Record<string, string | number>,
 ) {
   const serviceKey = process.env.CONVEX_SERVICE_ROLE_KEY;

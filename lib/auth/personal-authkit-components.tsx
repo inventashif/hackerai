@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import type { PersonalAuth, PersonalUser } from "./personal-user";
+import { usePersonalSessionActivity } from "./use-personal-session-activity";
 
 type AuthState = {
   user: PersonalUser | null;
@@ -38,8 +39,7 @@ const PersonalAuthContext = createContext<AuthState | null>(null);
 const PersonalTokenContext = createContext<AccessTokenState | null>(null);
 
 type InitialAuth =
-  | Omit<PersonalAuth, "accessToken">
-  | { user: null; accessToken?: undefined };
+  Omit<PersonalAuth, "accessToken"> | { user: null; accessToken?: undefined };
 
 export function AuthKitProvider({
   children,
@@ -50,8 +50,11 @@ export function AuthKitProvider({
   onSessionExpired?: false | (() => void);
 }) {
   const user = initialAuth.user ?? null;
+  usePersonalSessionActivity(Boolean(user));
   const entitlements =
-    user && "entitlements" in initialAuth && Array.isArray(initialAuth.entitlements)
+    user &&
+    "entitlements" in initialAuth &&
+    Array.isArray(initialAuth.entitlements)
       ? initialAuth.entitlements
       : user
         ? ["ultra-plan"]

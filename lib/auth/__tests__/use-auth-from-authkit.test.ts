@@ -74,6 +74,42 @@ describe("useAuthFromAuthKit", () => {
   });
 
   describe("basic auth state", () => {
+    it("refreshes personal API tokens instead of reusing an expired module cache", async () => {
+      const previous = process.env.NEXT_PUBLIC_PERSONAL_MODE;
+      process.env.NEXT_PUBLIC_PERSONAL_MODE = "true";
+      try {
+        mockGetAccessToken.mockResolvedValue("first-five-minute-token");
+        mockRefresh.mockResolvedValue("fresh-five-minute-token");
+        const { result } = renderHook(() => useAuthFromAuthKit(mockDeps));
+        expect(await result.current.fetchAccessToken()).toBe(
+          "first-five-minute-token",
+        );
+        jest.advanceTimersByTime(5 * 60_000);
+        expect(
+          await result.current.fetchAccessToken({ forceRefreshToken: true }),
+        ).toBe("fresh-five-minute-token");
+        expect(mockRefresh).toHaveBeenCalledTimes(1);
+      } finally {
+        if (previous === undefined)
+          delete process.env.NEXT_PUBLIC_PERSONAL_MODE;
+        else process.env.NEXT_PUBLIC_PERSONAL_MODE = previous;
+      }
+    });
+    it("does not claim an anonymous personal user is authenticated", async () => {
+      const previous = process.env.NEXT_PUBLIC_PERSONAL_MODE;
+      process.env.NEXT_PUBLIC_PERSONAL_MODE = "true";
+      try {
+        mockDeps.useAuth = () => ({ user: null, loading: false });
+        const { result } = renderHook(() => useAuthFromAuthKit(mockDeps));
+        expect(result.current.isAuthenticated).toBe(false);
+        expect(await result.current.fetchAccessToken()).toBeNull();
+        expect(mockGetAccessToken).not.toHaveBeenCalled();
+      } finally {
+        if (previous === undefined)
+          delete process.env.NEXT_PUBLIC_PERSONAL_MODE;
+        else process.env.NEXT_PUBLIC_PERSONAL_MODE = previous;
+      }
+    });
     it("should return isAuthenticated true when user exists", () => {
       mockDeps.useAuth = () => ({
         user: { id: "user-123" },

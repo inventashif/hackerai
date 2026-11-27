@@ -1,8 +1,8 @@
 # Private owner login
 
 Personal mode is private by default. There is no signup or visitor session.
-The owner signs in at `/inventashif-login`; `/login` redirects there. A hidden
-path is not an authentication mechanism.
+The owner signs in at `/inventashif-login`; `/login` is an always-denying decoy.
+A hidden path is not an authentication mechanism.
 
 ## Security boundary
 
@@ -11,14 +11,26 @@ path is not an authentication mechanism.
 - Atomic Convex counters limit attempts to 10/client and 100/global per five
   minutes. Only HMAC client identifiers are stored, not raw IPs or credentials.
   Missing backend/configuration fails closed; counters are shared across instances.
-- Eight-hour browser sessions use an HttpOnly, Secure, SameSite=Lax `__Host-`
+- Browser sessions expire after **48 hours of inactivity** and use an
+  HttpOnly, Secure, SameSite=Lax `__Host-`
   cookie in production. The session JWT has a separate audience and a random
   server-tracked identifier. Expiry/revocation is checked server-side.
+- Authenticated app navigation and keyboard, pointer, touch, or scroll activity
+  renew the existing session via same-origin POST `/api/auth/session`, at most
+  once per minute per tab (with a trailing update for throttled activity).
+  Both the signed cookie and the atomic Convex expiry receive another 48 hours.
+  Active sessions can continue beyond their original login time; there is no
+  separate absolute eight-hour cutoff. Expired/revoked sessions cannot renew.
+- An idle tab has no periodic keepalive. Background Convex token refreshes and
+  read-only session checks do not update the inactivity deadline. Network
+  failures retry on subsequent activity/reconnect, not an endless idle timer.
 - Logout is a same-origin POST and revokes the stored session. GET `/logout`
   only displays confirmation; cross-site navigation cannot silently log out.
 - Convex receives a separate five-minute access token only after checking a
   valid browser session. An already-issued Convex bearer token can remain valid
   until its short expiry after logout; it cannot be used as a browser session.
+  Convex manages token caching; forced refresh must fetch a new token rather
+  than return a permanently cached five-minute JWT.
 - Proxy and handler checks reject missing/invalid cookies; custom auth headers
   cannot grant access. Pages, chat, share links, downloads and APIs are private.
   Extension-like URLs also go through the proxy. Only login, required static
@@ -66,6 +78,19 @@ profile): anonymous home/chat requests redirect, APIs return 401, signup returns
 404, wrong passwords fail, valid login permits chat, tampered/expired sessions
 fail, and replaying the cookie after logout is rejected. Test throttling with
 disposable local requests rather than deliberately locking the owner's live IP.
+
+Rolling-session regression tests:
+
+```sh
+pnpm exec jest lib/auth/__tests__/use-auth-from-authkit.test.ts lib/auth/__tests__/session-renewal.test.ts lib/auth/__tests__/use-personal-session-activity.test.ts convex/__tests__/personalLogin.test.ts --runInBand
+```
+
+The fake-clock tests cover the exact 48-hour idle boundary, activity continuing
+past the original expiry, background validation not extending sessions,
+logout/renewal races, idle/hidden tabs, and five-minute token refresh. Deploy
+Convex before Vercel so the activity endpoint has its `touchSession` mutation.
+Still-valid older sessions migrate on their next activity renewal. A session
+that already expired under the old policy requires one fresh owner login.
 
 Scope: login/session and the site-wide authentication gate only. This is not a
 general audit of the rest of the application or the VM.
