@@ -56,6 +56,12 @@ export function getAgentAutoContinueStopSource(state: {
     return "post_summarization_token_exhaustion";
   }
   if (state.stoppedDueToElapsedTimeout) return "elapsed_timeout";
+  if (
+    state.finishReason === "timeout" ||
+    state.finishReason === "preemptive-timeout"
+  ) {
+    return "elapsed_timeout";
+  }
   if (state.stoppedDueToPostSummarizationIncomplete) {
     return "post_summarization_incomplete";
   }

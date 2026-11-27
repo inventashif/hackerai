@@ -199,6 +199,26 @@ describe("tokenExhaustedAfterSummarization", () => {
 });
 
 describe("getAgentAutoContinueStopSource", () => {
+  it.each(["timeout", "preemptive-timeout"])(
+    "recognizes saved %s reasons without in-memory flags",
+    (finishReason) => {
+      expect(
+        getAgentAutoContinueStopSource({
+          finishReason,
+          stoppedDueToTokenExhaustion: false,
+          stoppedDueToPostSummarizationIncomplete: false,
+        }),
+      ).toBe("elapsed_timeout");
+      expect(
+        getAgentAutoContinueStopSource({
+          finishReason,
+          blocked: true,
+          stoppedDueToTokenExhaustion: false,
+          stoppedDueToPostSummarizationIncomplete: false,
+        }),
+      ).toBeNull();
+    },
+  );
   it.each([
     "budget-exhausted",
     "agent-run-spend-cap",

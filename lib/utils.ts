@@ -19,6 +19,7 @@ export interface MessageRecord {
   mode?: ChatMode;
   generation_started_at?: number;
   generation_time_ms?: number;
+  finish_reason?: string;
   fileDetails?: Array<{
     fileId: Id<"files">;
     name: string;

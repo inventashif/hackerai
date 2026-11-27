@@ -947,6 +947,7 @@ export const getMessagesByChatId = query({
         ),
         generation_time_ms: v.optional(v.number()),
         generation_started_at: v.optional(v.number()),
+        finish_reason: v.optional(v.string()),
         mode: v.optional(v.union(v.literal("agent"), v.literal("ask"))),
         fileDetails: v.optional(
           v.array(
@@ -1090,6 +1091,7 @@ export const getMessagesByChatId = query({
           mode: message.mode,
           generation_started_at: message.generation_started_at,
           generation_time_ms: message.generation_time_ms,
+          finish_reason: message.finish_reason,
           fileDetails,
         });
       }

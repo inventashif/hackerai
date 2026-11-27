@@ -30,7 +30,10 @@ First inspect the latest assistant progress, todos, files, and current sandbox s
 with only the remaining work. Consult the transcript file on the sandbox if you need to recover \
 specific details from the earlier conversation.
 </resume_context>`;
-  } else if (finishReason === "preemptive-timeout") {
+  } else if (
+    finishReason === "preemptive-timeout" ||
+    finishReason === "timeout"
+  ) {
     return `<resume_context>
 Your previous response was stopped because the streaming duration exceeded the server time limit. \
 This is a normal operational limit, not an error. The conversation is intact and your work is preserved. \

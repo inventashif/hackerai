@@ -71,6 +71,277 @@ describe("useAutoContinue", () => {
     jest.useRealTimers();
   });
 
+  it.each(["timeout", "preemptive-timeout"])(
+    "resumes saved %s progress when the stream signal was lost",
+    (finishReason) => {
+      const sendMessage = jest.fn();
+      const initial = buildParams({
+        status: "submitted",
+        sendMessage,
+        hasActiveStream: false,
+      });
+      const { rerender } = renderHook(
+        (params: UseAutoContinueParams) => useTestHarness(params),
+        { initialProps: initial, wrapper: createWrapper() },
+      );
+      const terminal = {
+        ...initial,
+        status: "ready" as const,
+        latestAssistantMessageId: "assistant-current",
+        terminalCheckpoint: {
+          finishReason,
+          finishedAt: Date.now() + 1000,
+          assistantMessageId: "assistant-current",
+        },
+      };
+      rerender(terminal);
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+      // Repeated reactive updates for the same checkpoint must not submit twice.
+      rerender({
+        ...terminal,
+        terminalCheckpoint: { ...terminal.terminalCheckpoint },
+      });
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(sendMessage).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("waits for the saved assistant snapshot and no active server run", () => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({ status: "submitted", sendMessage });
+    const { rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    const terminal = {
+      ...initial,
+      status: "ready" as const,
+      hasActiveStream: true,
+      latestAssistantMessageId: "current",
+      terminalCheckpoint: {
+        finishReason: "timeout",
+        finishedAt: Date.now() + 1000,
+        assistantMessageId: "previous",
+      },
+    };
+    rerender(terminal);
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+    rerender({ ...terminal, hasActiveStream: false });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+    rerender({
+      ...terminal,
+      hasActiveStream: false,
+      terminalCheckpoint: {
+        ...terminal.terminalCheckpoint,
+        assistantMessageId: "current",
+      },
+    });
+    act(() => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    "stop",
+    "budget-exhausted",
+    "agent-run-spend-cap",
+    "doom-loop",
+    "error",
+    "content-filter",
+  ])("does not restart a saved %s finish", (finishReason) => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({
+      status: "submitted",
+      sendMessage,
+      hasActiveStream: false,
+    });
+    const { rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    rerender({
+      ...initial,
+      status: "ready",
+      latestAssistantMessageId: "current",
+      terminalCheckpoint: {
+        finishReason,
+        finishedAt: Date.now() + 1000,
+        assistantMessageId: "current",
+      },
+    });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("does not resume historical timeout notices just by opening a chat", () => {
+    const sendMessage = jest.fn();
+    renderHook(
+      () =>
+        useTestHarness(
+          buildParams({
+            sendMessage,
+            hasActiveStream: false,
+            latestAssistantMessageId: "historical",
+            terminalCheckpoint: {
+              finishReason: "timeout",
+              finishedAt: Date.now(),
+              assistantMessageId: "historical",
+            },
+          }),
+        ),
+      { wrapper: createWrapper() },
+    );
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("manual stop wins over a saved timeout checkpoint", () => {
+    const sendMessage = jest.fn();
+    const stop = { current: false };
+    const initial = buildParams({
+      status: "submitted",
+      sendMessage,
+      hasActiveStream: false,
+      hasManuallyStoppedRef: stop,
+    });
+    const { rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    stop.current = true;
+    rerender({
+      ...initial,
+      status: "ready",
+      latestAssistantMessageId: "current",
+      terminalCheckpoint: {
+        finishReason: "timeout",
+        finishedAt: Date.now() + 1000,
+        assistantMessageId: "current",
+      },
+    });
+    act(() => {
+      jest.advanceTimersByTime(1000);
+    });
+    expect(sendMessage).not.toHaveBeenCalled();
+  });
+
+  it("chains successive saved time slices, then stops on natural completion", () => {
+    const sendMessage = jest.fn();
+    let params = buildParams({ sendMessage, hasActiveStream: false });
+    const { rerender } = renderHook(
+      (next: UseAutoContinueParams) => useTestHarness(next),
+      { initialProps: params, wrapper: createWrapper() },
+    );
+    for (let turn = 0; turn < 4; turn++) {
+      rerender({ ...params, status: "submitted" });
+      const id = `assistant-${turn}`;
+      rerender({
+        ...params,
+        status: "streaming",
+        latestAssistantMessageId: id,
+      });
+      params = {
+        ...params,
+        status: "ready",
+        latestAssistantMessageId: id,
+        terminalCheckpoint: {
+          assistantMessageId: id,
+          finishReason: turn < 3 ? "timeout" : "stop",
+          finishedAt: Date.now(),
+        },
+      };
+      rerender(params);
+      act(() => {
+        jest.advanceTimersByTime(500);
+      });
+    }
+    expect(sendMessage).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(["stop", "budget-exhausted", "doom-loop"])(
+    "a saved %s finish overrides signal-less error recovery",
+    (finishReason) => {
+      const sendMessage = jest.fn();
+      const initial = buildParams({
+        status: "submitted",
+        sendMessage,
+        hasActiveStream: false,
+      });
+      const { rerender } = renderHook(
+        (params: UseAutoContinueParams) => useTestHarness(params),
+        { initialProps: initial, wrapper: createWrapper() },
+      );
+      act(() => {
+        jest.advanceTimersByTime(30_000);
+      });
+      rerender({
+        ...initial,
+        status: "error",
+        latestAssistantMessageId: "current",
+        terminalCheckpoint: {
+          finishReason,
+          finishedAt: Date.now(),
+          assistantMessageId: "current",
+        },
+      });
+      act(() => {
+        jest.advanceTimersByTime(1000);
+      });
+      expect(sendMessage).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps an error-state checkpoint handoff queued through metadata rerenders", () => {
+    const sendMessage = jest.fn();
+    const initial = buildParams({
+      status: "submitted",
+      sendMessage,
+      hasActiveStream: false,
+    });
+    const { rerender } = renderHook(
+      (params: UseAutoContinueParams) => useTestHarness(params),
+      { initialProps: initial, wrapper: createWrapper() },
+    );
+    const terminal = {
+      ...initial,
+      status: "error" as const,
+      latestAssistantMessageId: "current",
+      terminalCheckpoint: {
+        finishReason: "timeout",
+        finishedAt: Date.now(),
+        assistantMessageId: "current",
+      },
+    };
+    rerender(terminal);
+    act(() => {
+      jest.advanceTimersByTime(200);
+    });
+    rerender({
+      ...terminal,
+      terminalCheckpoint: { ...terminal.terminalCheckpoint },
+    });
+    act(() => {
+      jest.advanceTimersByTime(300);
+    });
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+  });
+
   it("does not reuse another chat's activity to retry an immediate failure", () => {
     const sendMessage = jest.fn();
     const initial = buildParams({ status: "streaming", sendMessage });

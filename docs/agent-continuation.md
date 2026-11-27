@@ -22,6 +22,15 @@ It does not remove platform timeouts or run a request indefinitely.
 - Both the in-process backend and Trigger worker classify elapsed timeouts as
   resumable. Budget/spending caps, user cancellation and loop-detection stops
   take precedence, even when a timeout/context flag was also set.
+- Saved assistant records expose their terminal finish reason to the authenticated
+  chat client. If a live run finishes with a recoverable stop but loses its final
+  stream signal, the client can resume from that saved snapshot. It requires a
+  matching current assistant message and no active server stream; an old
+  chat-wide timeout notice is not sufficient. Scheduling either signal-based or
+  checkpoint-based continuation consumes that run's fallback to prevent duplicates.
+- Both `timeout` and `preemptive-timeout` are recoverable reason strings, even
+  without the original in-memory timer flags. Resume guidance keeps the original
+  goal and remaining plan instead of treating a hosting time slice as completion.
 
 ## Boundaries
 
@@ -55,6 +64,10 @@ trailing metadata, duplicate signals, delayed manual stop, mode changes, new
 user submissions, unmount, cleared buffers, natural completion, and safety stops.
 It also covers cross-chat activity isolation, manual-reset signal replay, and
 the three-retry ceiling for consecutive signal-less stream errors.
+Saved-checkpoint tests cover missing final signals, delayed snapshot arrival,
+active-server gating, matching message identity, duplicate updates, manual Stop,
+natural completion, and budget/safety stops. Opening historical paused chats
+alone does not start new work.
 
 For a live validation, use a disposable authorized task and watch an automatic
 handoff retain the selected model/environment and saved progress. Stop must

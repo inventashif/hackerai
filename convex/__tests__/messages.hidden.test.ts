@@ -548,6 +548,27 @@ describe("getMessagesByChatId — is_hidden filtering", () => {
     return paginateMock;
   }
 
+  it("exposes the saved assistant stop reason with its exact message identity", async () => {
+    setupPaginatedMessages([
+      makeMessage({
+        id: "saved-timeout",
+        role: "assistant",
+        finish_reason: "timeout",
+      }),
+    ]);
+    const { getMessagesByChatId } = await import("../messages");
+    const result = await getMessagesByChatId.handler(mockCtx, {
+      chatId: CHAT_ID,
+      paginationOpts: { numItems: 10, cursor: null },
+    });
+    expect(result.page[0]).toEqual(
+      expect.objectContaining({
+        id: "saved-timeout",
+        finish_reason: "timeout",
+      }),
+    );
+  });
+
   it("should exclude messages where is_hidden is true", async () => {
     const visibleMsg = makeMessage({
       _id: "msg-doc-visible" as Id<"messages">,

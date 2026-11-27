@@ -97,7 +97,10 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useParams, useRouter } from "next/navigation";
 import { ConvexErrorBoundary } from "./ConvexErrorBoundary";
 import { useAutoResume } from "../hooks/useAutoResume";
-import { useAutoContinue } from "../hooks/useAutoContinue";
+import {
+  useAutoContinue,
+  type UseAutoContinueParams,
+} from "../hooks/useAutoContinue";
 import { findLatestTimelineAnchorMessageId } from "./message-timeline-rows";
 import { useLatestRef } from "../hooks/useLatestRef";
 import { useDataStreamDispatch } from "./DataStreamProvider";
@@ -422,6 +425,8 @@ function StreamEffects({
   selectedModel,
   resetRef,
   hasActiveStream,
+  terminalCheckpoint,
+  latestAssistantMessageId,
 }: {
   chatId: string;
   autoResume: boolean;
@@ -441,6 +446,8 @@ function StreamEffects({
   selectedModel: string;
   resetRef: RefObject<(() => void) | null>;
   hasActiveStream: boolean | undefined;
+  terminalCheckpoint?: UseAutoContinueParams["terminalCheckpoint"];
+  latestAssistantMessageId?: string;
 }) {
   useAutoResume({
     chatId,
@@ -462,6 +469,9 @@ function StreamEffects({
     sandboxPreference,
     agentPermissionMode,
     selectedModel,
+    hasActiveStream,
+    latestAssistantMessageId,
+    terminalCheckpoint,
   });
 
   // Expose resetAutoContinueCount to parent via ref (avoids state coupling)
@@ -1174,11 +1184,9 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
         activeChatIdRef.current = nextChatId;
       }
       cancelAgentLongRealtimeStreams(streamChatId);
-      const streamAlreadyFinished = isAgentLong && browserStreamFinishedRef.current;
-      if (
-        !streamAlreadyFinished &&
-        wasStreaming
-      ) {
+      const streamAlreadyFinished =
+        isAgentLong && browserStreamFinishedRef.current;
+      if (!streamAlreadyFinished && wasStreaming) {
         stopRef.current();
       }
       setDataStream([]);
@@ -1818,7 +1826,9 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                 selectedModel: requestSelectedModelRef.current,
                 reasoningTier: (() => {
                   try {
-                    const { readReasoningTier } = require("@/lib/utils/client-storage");
+                    const {
+                      readReasoningTier,
+                    } = require("@/lib/utils/client-storage");
                     return readReasoningTier() ?? undefined;
                   } catch {
                     return undefined;
@@ -1972,6 +1982,21 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
         sandboxPreference={sandboxPreference}
         agentPermissionMode={agentPermissionMode}
         selectedModel={requestSelectedModel}
+        terminalCheckpoint={
+          paginatedMessageResults?.[0]?.role === "assistant" &&
+          paginatedMessageResults[0].finish_reason
+            ? {
+                finishReason: paginatedMessageResults[0].finish_reason,
+                finishedAt: paginatedMessageResults[0].created_at ?? 0,
+                assistantMessageId: paginatedMessageResults[0].id,
+              }
+            : undefined
+        }
+        latestAssistantMessageId={
+          messages.at(-1)?.role === "assistant"
+            ? messages.at(-1)!.id
+            : undefined
+        }
         resetRef={resetAutoContinueRef}
         hasActiveStream={
           chatData === undefined || (chatData && !chatDataForCurrentChat)

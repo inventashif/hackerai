@@ -8,6 +8,7 @@ import {
   type ScopedDataUIPart,
 } from "@/app/components/DataStreamProvider";
 import { useLatestRef } from "./useLatestRef";
+import { getAgentAutoContinueStopSource } from "@/lib/chat/stop-conditions";
 
 /**
  * Auto-continue chain cap. Personal single-user deployment: the agent must
@@ -19,7 +20,7 @@ import { useLatestRef } from "./useLatestRef";
  */
 export const MAX_AUTO_CONTINUES = 10000;
 export const AUTO_CONTINUE_PROMPT =
-  "Continue from the latest saved progress. Do not restart the original task or repeat completed work.";
+  "Continue the remaining plan toward the user's original goal from the latest saved progress. Do not restart the task or repeat completed work. A turn time/context limit is not task completion. Keep executing until the goal is completed and verified, or a real blocker requires user input, approval, or a safety/usage stop.";
 /**
  * Consecutive chains fired after a stream error WITHOUT the server's
  * auto-continue signal. A broken stream never delivers the signal (it is
@@ -46,6 +47,14 @@ export interface UseAutoContinueParams {
   sandboxPreference: string;
   agentPermissionMode: string;
   selectedModel: string;
+  /** Saved terminal state, used if the stream's final continuation signal is lost. */
+  terminalCheckpoint?: {
+    finishReason: string;
+    finishedAt: number;
+    assistantMessageId: string;
+  };
+  latestAssistantMessageId?: string;
+  hasActiveStream?: boolean;
 }
 
 export function useAutoContinue({
@@ -58,6 +67,9 @@ export function useAutoContinue({
   sandboxPreference,
   agentPermissionMode,
   selectedModel,
+  terminalCheckpoint,
+  latestAssistantMessageId,
+  hasActiveStream,
 }: UseAutoContinueParams) {
   const { dataStream } = useDataStreamState();
   const { setIsAutoResuming, setIsAutoContinuing, setAutoContinueCount } =
@@ -75,6 +87,9 @@ export function useAutoContinue({
   const sawActivityRef = useRef(false);
   const runStartedAtRef = useRef(0);
   const errorChainCountRef = useRef(0);
+  const hasLocalRunRef = useRef(false);
+  const checkpointHandledRef = useRef(false);
+  const baselineCheckpointMessageIdRef = useRef<string | undefined>(undefined);
 
   const statusRef = useLatestRef(status);
   const chatModeRef = useLatestRef(chatMode);
@@ -83,6 +98,7 @@ export function useAutoContinue({
   const sandboxPreferenceRef = useLatestRef(sandboxPreference);
   const agentPermissionModeRef = useLatestRef(agentPermissionMode);
   const selectedModelRef = useLatestRef(selectedModel);
+  const terminalCheckpointRef = useLatestRef(terminalCheckpoint);
   const isPartForCurrentChat = (part: ScopedDataUIPart) =>
     part.__chatId === undefined || part.__chatId === chatId;
 
@@ -105,6 +121,9 @@ export function useAutoContinue({
     pendingAutoContinueRef.current = false;
     lastProcessedIndexRef.current = 0;
     errorChainCountRef.current = 0;
+    hasLocalRunRef.current = false;
+    checkpointHandledRef.current = false;
+    baselineCheckpointMessageIdRef.current = undefined;
     sawActivityRef.current = false;
     runStartedAtRef.current = 0;
     autoContinueCountRef.current = 0;
@@ -117,6 +136,16 @@ export function useAutoContinue({
     setAutoContinueCount,
     setIsAutoResuming,
   ]);
+
+  useEffect(() => {
+    if (status !== "submitted") return;
+    sawActivityRef.current = false;
+    runStartedAtRef.current = Date.now();
+    hasLocalRunRef.current = true;
+    checkpointHandledRef.current = false;
+    baselineCheckpointMessageIdRef.current =
+      terminalCheckpointRef.current?.assistantMessageId;
+  }, [status, terminalCheckpointRef]);
 
   // Detect data-auto-continue signal and immediately mark pending
   useEffect(() => {
@@ -148,6 +177,46 @@ export function useAutoContinue({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dataStream, setIsAutoContinuing, setIsAutoResuming]);
 
+  // The final stream signal can be lost even though the server saved the
+  // timeout and assistant snapshot. Recover only this client's current run,
+  // after both records agree; never start work merely by opening old history.
+  useEffect(() => {
+    if (
+      (status !== "ready" && status !== "error") ||
+      !hasLocalRunRef.current ||
+      checkpointHandledRef.current ||
+      hasActiveStream !== false ||
+      hasManuallyStoppedRef.current ||
+      chatMode !== "agent" ||
+      !terminalCheckpoint ||
+      terminalCheckpoint.assistantMessageId ===
+        baselineCheckpointMessageIdRef.current ||
+      !latestAssistantMessageId ||
+      terminalCheckpoint.assistantMessageId !== latestAssistantMessageId
+    )
+      return;
+    const resumable = getAgentAutoContinueStopSource({
+      finishReason: terminalCheckpoint.finishReason,
+      stoppedDueToTokenExhaustion: false,
+      stoppedDueToPostSummarizationIncomplete: false,
+    });
+    if (!resumable) return;
+    pendingAutoContinueRef.current = true;
+    setIsAutoResuming(true);
+    setIsAutoContinuing(true);
+    // Error retry effect also needs to re-evaluate when only the persisted
+    // checkpoint changed (the status can already be "error").
+  }, [
+    status,
+    chatMode,
+    terminalCheckpoint,
+    latestAssistantMessageId,
+    hasActiveStream,
+    hasManuallyStoppedRef,
+    setIsAutoResuming,
+    setIsAutoContinuing,
+  ]);
+
   const scheduleAutoContinue = useCallback(() => {
     if (
       autoContinueRunScheduledRef.current &&
@@ -155,6 +224,7 @@ export function useAutoContinue({
     )
       return;
     pendingAutoContinueRef.current = false;
+    checkpointHandledRef.current = true;
     autoContinueRunScheduledRef.current = true;
     autoContinueRunStartedRef.current = false;
     setIsAutoContinuing(true);
@@ -241,6 +311,11 @@ export function useAutoContinue({
     setIsAutoResuming,
     scheduleAutoContinue,
     clearScheduledAutoContinue,
+    terminalCheckpoint?.finishedAt,
+    terminalCheckpoint?.finishReason,
+    terminalCheckpoint?.assistantMessageId,
+    latestAssistantMessageId,
+    hasActiveStream,
   ]);
 
   // Chat changes are handled above; unmount must cancel without sending later.
@@ -251,6 +326,27 @@ export function useAutoContinue({
 
   useEffect(() => {
     if (status === "error") {
+      // A saved terminal completion/safety stop outranks the generic network
+      // retry heuristic, even when the stream showed progress beforehand.
+      if (
+        hasActiveStream === false &&
+        terminalCheckpoint &&
+        terminalCheckpoint.assistantMessageId === latestAssistantMessageId &&
+        !getAgentAutoContinueStopSource({
+          finishReason: terminalCheckpoint.finishReason,
+          stoppedDueToTokenExhaustion: false,
+          stoppedDueToPostSummarizationIncomplete: false,
+        })
+      ) {
+        clearAutoContinueLifecycle();
+        setIsAutoResuming(false);
+        return;
+      }
+      if (
+        autoContinueRunScheduledRef.current &&
+        !autoContinueRunStartedRef.current
+      )
+        return;
       // The stream broke (mobile network churn, a frozen background tab)
       // AFTER the server already signaled auto-continue: the work is
       // unfinished, so chain anyway instead of dropping the pending signal
@@ -291,11 +387,6 @@ export function useAutoContinue({
       return;
     }
 
-    if (status === "submitted") {
-      // A new run starts: activity and timing belong to this run only.
-      sawActivityRef.current = false;
-      runStartedAtRef.current = Date.now();
-    }
     if (status === "submitted" || status === "streaming") {
       if (autoContinueRunScheduledRef.current) {
         autoContinueRunStartedRef.current = true;
@@ -311,6 +402,12 @@ export function useAutoContinue({
     clearAutoContinueLifecycle,
     setIsAutoResuming,
     scheduleAutoContinue,
+    terminalCheckpoint?.finishedAt,
+    terminalCheckpoint?.finishReason,
+    terminalCheckpoint?.assistantMessageId,
+    latestAssistantMessageId,
+    hasActiveStream,
+    terminalCheckpoint,
   ]);
 
   useEffect(() => {
@@ -342,6 +439,8 @@ export function useAutoContinue({
     // run's signal. A later append must not replay it after a manual reset.
     // The stream effect resets the cursor if that buffer is actually cleared.
     errorChainCountRef.current = 0;
+    hasLocalRunRef.current = false;
+    checkpointHandledRef.current = true;
     sawActivityRef.current = false;
     runStartedAtRef.current = 0;
     clearAutoContinueLifecycle();
