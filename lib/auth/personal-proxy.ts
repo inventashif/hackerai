@@ -39,6 +39,13 @@ export async function handlePersonalProxy(
     response = next();
   } else if (pathname === "/api/auth/login" && request.method === "POST") {
     response = next();
+  } else if (
+    (pathname === "/api/browser/pair" || pathname === "/api/browser/device") &&
+    request.method === "POST"
+  ) {
+    // Exact device endpoints authenticate their non-ambient bearer credentials.
+    // The management endpoint and browser page still require website login.
+    response = next();
   } else {
     const { session } = await authkit(request);
     if (!session.user) {

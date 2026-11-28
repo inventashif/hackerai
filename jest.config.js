@@ -38,6 +38,7 @@ const customJestConfig = {
   ],
   testMatch: ["**/__tests__/**/*.[jt]s?(x)", "**/?(*.)+(spec|test).[jt]s?(x)"],
   testPathIgnorePatterns: ["/node_modules/", "/.next/", "/e2e/", "/dist/"],
+  modulePathIgnorePatterns: ["<rootDir>/\\.next/"],
   collectCoverageFrom: [
     "app/**/*.{js,jsx,ts,tsx}",
     "convex/**/*.{js,jsx,ts,tsx}",

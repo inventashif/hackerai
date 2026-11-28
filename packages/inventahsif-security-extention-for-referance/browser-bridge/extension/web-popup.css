@@ -1,0 +1,62 @@
+:root {
+  color-scheme: dark;
+  font: 14px/1.5 system-ui;
+  background: #101b26;
+  color: #e3edf5;
+}
+body {
+  box-sizing: border-box;
+  width: 390px;
+  padding: 16px;
+  margin: 0;
+}
+h1 {
+  font-size: 21px;
+}
+h2 {
+  font-size: 16px;
+}
+a {
+  color: #74efbd;
+}
+button,
+input,
+textarea {
+  font: inherit;
+  padding: 9px;
+  border: 1px solid #476074;
+  border-radius: 6px;
+  background: #182d3d;
+  color: inherit;
+  margin: 5px 0;
+}
+button {
+  cursor: pointer;
+}
+input,
+textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+}
+textarea {
+  resize: vertical;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+label {
+  display: block;
+  margin-top: 16px;
+}
+p {
+  color: #b9cbd8;
+}
+#status {
+  color: #74efbd;
+}
+hr {
+  border: 0;
+  border-top: 1px solid #476074;
+}

@@ -45,6 +45,7 @@ import { isE2BSandbox } from "./utils/sandbox-types";
 import { getSandboxWithFallbackGuard } from "./utils/sandbox-fallback";
 import { createE2BResourcePressureObserver } from "@/lib/analytics/sandbox-resource-pressure";
 import { E2B_COST_PER_MS } from "./utils/e2b-cost";
+import { createBrowserTools } from "./browser";
 
 export { isE2BSandbox };
 
@@ -188,6 +189,7 @@ export const createTools = (
       // web_search is always available: Perplexity when keyed, Tavily free
       // tier otherwise (see provider chain in tools/web-search.ts).
       web_search: createWebSearch(context),
+      ...createBrowserTools(context),
       ...(process.env.JINA_API_KEY && {
         open_url: createOpenUrlTool(context),
       }),

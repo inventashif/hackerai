@@ -1028,6 +1028,10 @@ export const createChatHandler = () => {
               reasoningTier,
             );
 
+            if (tools.browser_status) {
+              currentSystemPrompt +=
+                "\nFor the user's paired Chrome extension, use browser_status before describing access. Report its current device capabilities exactly. Pairing is not proof of listening or permission to read a page. Never infer screenshot, click, or typing support. The sandbox browser is a different browser; do not recommend installing agent-browser to control paired Chrome. When asked to open YouTube, use browser_open_youtube if enabled and wait for its confirmed result.";
+            }
             const systemPromptTokens = safeCountTokens(currentSystemPrompt);
 
             const contextUsageOn = isContextUsageEnabled(subscription, mode);

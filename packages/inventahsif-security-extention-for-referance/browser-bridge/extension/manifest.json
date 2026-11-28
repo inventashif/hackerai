@@ -1,0 +1,28 @@
+{
+  "manifest_version": 3,
+  "name": "Inventahsif Security Browser Bridge",
+  "short_name": "Inventahsif Bridge",
+  "version": "2.1.0",
+  "description": "Review and share a page with your inventashif.tech Agent.",
+  "minimum_chrome_version": "116",
+  "permissions": ["scripting", "activeTab", "storage", "alarms"],
+  "host_permissions": ["https://inventashif.tech/*"],
+  "action": {
+    "default_title": "Inventahsif Security Browser Bridge",
+    "default_popup": "web-popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "background": {
+    "service_worker": "web-worker.js",
+    "type": "module"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
+}

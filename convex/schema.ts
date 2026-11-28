@@ -102,6 +102,50 @@ const validationConfidenceValidator = v.union(
 );
 
 export default defineSchema({
+  browser_pairings: defineTable({
+    user_id: v.string(),
+    code_hash: v.string(),
+    failed_attempts: v.optional(v.number()),
+    name: v.string(),
+    expires_at: v.number(),
+  })
+    .index("by_code", ["code_hash"])
+    .index("by_user", ["user_id"]),
+  browser_devices: defineTable({
+    user_id: v.string(),
+    token_hash: v.string(),
+    name: v.string(),
+    expires_at: v.number(),
+    last_seen: v.number(),
+    background: v.optional(v.boolean()),
+    youtube: v.optional(v.boolean()),
+    enabled: v.boolean(),
+    revoked: v.boolean(),
+  })
+    .index("by_token", ["token_hash"])
+    .index("by_user", ["user_id"]),
+  browser_commands: defineTable({
+    device_id: v.id("browser_devices"),
+    user_id: v.string(),
+    chat_id: v.string(),
+    call_id: v.string(),
+    kind: v.optional(v.literal("open_youtube")),
+    dispatched: v.optional(v.boolean()),
+    state: v.union(
+      v.literal("queued"),
+      v.literal("claimed"),
+      v.literal("done"),
+      v.literal("failed"),
+      v.literal("cancelled"),
+    ),
+    expires_at: v.number(),
+    purge_at: v.number(),
+    result: v.optional(v.string()),
+    error: v.optional(v.string()),
+  })
+    .index("by_device", ["device_id"])
+    .index("by_call", ["chat_id", "call_id"])
+    .index("by_purge", ["purge_at"]),
   personal_login_limits: defineTable({
     key: v.string(),
     count: v.number(),
