@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Local network inspection</title>
+    <link rel="stylesheet" href="web-popup.css" />
+  </head>
+  <body>
+    <h1>Local network inspection</h1>
+    <p>
+      Approve the inspected HTTPS host, or enter a wildcard covering it. A
+      wildcard also covers the base domain. Approvals apply on this device only.
+    </p>
+    <label
+      >Target <input id="scope" placeholder="*.example.com" maxlength="255"
+    /></label>
+    <button id="approve">Approve target</button>
+    <ul id="targets"></ul>
+    <label
+      ><input type="checkbox" id="enabled" /> Automatically inspect approved
+      targets while this panel is open</label
+    >
+    <button id="pause">Stop capture and clear results</button>
+    <p id="state" role="status"></p>
+    <p>
+      Newest 100 matching requests, starting now. Query strings, bodies,
+      credentials, and cookie values are omitted from capture. Select rows to
+      prepare one batch for a pending HackerAI page-share request.
+    </p>
+    <ol id="traffic"></ol>
+    <button id="prepare">Preview selected requests</button>
+    <section id="handoff" hidden>
+      <label
+        >Evidence to share with the requesting chat and its model provider
+        <textarea id="evidence" rows="9" maxlength="16000"></textarea>
+      </label>
+      <p>
+        Edit the preview or paste redacted body excerpts and DOM context. Remove
+        secrets before sharing.
+      </p>
+      <button id="submit">Share reviewed batch</button>
+      <button id="discard">Discard preview</button>
+    </section>
+    <p id="delivery" role="status"></p>
+    <script type="module" src="network.js"></script>
+  </body>
+</html>

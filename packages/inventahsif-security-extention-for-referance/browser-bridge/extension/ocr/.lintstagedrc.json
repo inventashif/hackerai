@@ -1,0 +1,3 @@
+{
+  "*.js": "node --input-type=commonjs -e \"for (const path of process.argv.slice(1)) new (require('node:vm').Script)(require('node:fs').readFileSync(path, 'utf8'), {filename:path})\""
+}

@@ -63,3 +63,9 @@ hr {
 #destination {
   overflow-wrap: anywhere;
 }
+#inspection {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 18rem;
+  overflow: auto;
+}

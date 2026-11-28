@@ -34,6 +34,34 @@
       ><input type="checkbox" id="youtube" /> Allow the Agent to open YouTube in
       a new tab</label
     >
+    <details>
+      <summary>Inspect this tab locally</summary>
+      <p>
+        For scoped network capture, open Chrome DevTools on the target tab and
+        select Inventashif.
+      </p>
+      <p>
+        List visible buttons and links with their center coordinates in CSS
+        pixels from the top-left of the viewport. Results stay in this popup.
+      </p>
+      <button id="inspect">Inspect controls</button>
+      <button id="inspect-dom">Show DOM structure</button>
+      <p>
+        Show up to 500 element tags, including open shadow roots. Frame
+        documents, attribute values, and page text are omitted.
+      </p>
+      <button id="ocr-tab">Read visible tab with OCR</button>
+      <label
+        >Read text from an image on this device
+        <input
+          id="ocr-image"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+        />
+      </label>
+      <p>English OCR runs locally. Choose a PNG, JPEG or WebP up to 8 MB.</p>
+      <pre id="inspection" aria-live="polite"></pre>
+    </details>
     <section id="request" hidden>
       <div id="page-request">
         <h2>Page context requested</h2>
@@ -60,6 +88,7 @@
       Listening continues in the background while Chrome runs. A READ or LINK
       badge means a request is waiting for your review.
     </p>
+    <script src="ocr/tesseract.min.js"></script>
     <script type="module" src="web-popup.js"></script>
   </body>
 </html>

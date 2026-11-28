@@ -2,9 +2,13 @@
   "manifest_version": 3,
   "name": "Inventahsif Security Browser Bridge",
   "short_name": "Inventahsif Bridge",
-  "version": "2.2.0",
+  "version": "2.3.0",
+  "devtools_page": "devtools.html",
   "description": "Review links and page-sharing requests from your inventashif.tech Agent.",
   "minimum_chrome_version": "116",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'"
+  },
   "permissions": ["scripting", "activeTab", "storage", "alarms"],
   "host_permissions": ["https://inventashif.tech/*"],
   "action": {

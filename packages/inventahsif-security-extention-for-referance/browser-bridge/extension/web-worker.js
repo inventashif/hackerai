@@ -17,7 +17,11 @@ async function api(path, token, body) {
   });
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
-    throw new Error(body.error || `Website returned HTTP ${response.status}.`);
+    const error = new Error(
+      body.error || `Website returned HTTP ${response.status}.`,
+    );
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }
@@ -56,40 +60,58 @@ async function openTab(webToken, commandId, url, destination) {
   return result;
 }
 
+async function ensureAlarm() {
+  if (!(await chrome.alarms.get(alarm)))
+    await chrome.alarms.create(alarm, { periodInMinutes: 1 });
+}
+
+async function syncPause(webToken) {
+  await ensureAlarm();
+  try {
+    await api("/api/browser/device", webToken, {
+      action: "poll",
+      enabled: false,
+    });
+  } catch (error) {
+    // An invalid device credential cannot be used to dispatch a command.
+    if (error.status !== 401) return { command: null, pausePending: true };
+  }
+  await chrome.storage.local.remove("pausePending");
+  await chrome.alarms.clear(alarm);
+  return { command: null };
+}
+
 async function sync() {
   await storageReady;
   const {
     webToken,
     listening = true,
     youtube = false,
-  } = await chrome.storage.local.get(["webToken", "listening", "youtube"]);
-  if (!webToken || !listening || pauseRequested) return { command: null };
+    pausePending = false,
+  } = await chrome.storage.local.get([
+    "webToken",
+    "listening",
+    "youtube",
+    "pausePending",
+  ]);
+  if (!webToken) return { command: null };
+  if (!listening) {
+    await chrome.action.setBadgeText({ text: "OFF" });
+    return pausePending ? syncPause(webToken) : { command: null };
+  }
+  if (pauseRequested) return { command: null };
+  await ensureAlarm();
+  let command;
   try {
-    if (!(await chrome.alarms.get(alarm)))
-      await chrome.alarms.create(alarm, { periodInMinutes: 1 });
-    const { command } = await api("/api/browser/device", webToken, {
+    ({ command } = await api("/api/browser/device", webToken, {
       action: "poll",
       enabled: true,
       background: true,
       youtube,
       reviewedNavigation: true,
-    });
-    let pending = command;
-    if (command?.kind === "open_youtube") {
-      pending = null;
-      if (youtube && command.expiresAt > Date.now()) {
-        await openTab(webToken, command.id, "https://www.youtube.com/");
-      }
-    }
-    await chrome.storage.session.set({
-      connectedAt: Date.now(),
-      connectionError: "",
-    });
-    await chrome.action.setBadgeText({
-      text: pending?.kind === "open_link" ? "LINK" : pending ? "READ" : "ON",
-    });
-    return { command: pending };
+    }));
   } catch (error) {
+    if (pauseRequested) return { command: null };
     await chrome.storage.session.set({
       connectedAt: 0,
       connectionError:
@@ -100,6 +122,23 @@ async function sync() {
     await chrome.action.setBadgeText({ text: "!" });
     throw error;
   }
+  if (pauseRequested) return { command: null };
+  await chrome.storage.session.set({
+    connectedAt: Date.now(),
+    connectionError: "",
+  });
+  const pending = command?.kind === "open_youtube" ? null : command;
+  await chrome.action.setBadgeText({
+    text: pending?.kind === "open_link" ? "LINK" : pending ? "READ" : "ON",
+  });
+  if (
+    command?.kind === "open_youtube" &&
+    youtube &&
+    command.expiresAt > Date.now()
+  ) {
+    await openTab(webToken, command.id, "https://www.youtube.com/");
+  }
+  return { command: pending };
 }
 const wake = () => serialize(sync).catch(() => {});
 chrome.runtime.onStartup.addListener(wake);
@@ -108,7 +147,10 @@ chrome.alarms.onAlarm.addListener((event) => {
   if (event.name === alarm) wake();
 });
 chrome.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.url !== chrome.runtime.getURL("web-popup.html")) return;
+  const evidence = sender.url === chrome.runtime.getURL("network.html");
+  if (evidence) {
+    if (!["evidence_request", "evidence_share"].includes(message.type)) return;
+  } else if (sender.url !== chrome.runtime.getURL("web-popup.html")) return;
   if (message.type === "stop") {
     pauseRequested = true;
     stopGeneration++;
@@ -127,17 +169,49 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         deviceName: device.name,
         listening: true,
         youtube: false,
+        pausePending: false,
       });
       if (generation === stopGeneration) pauseRequested = false;
       await sync().catch(() => {});
       return {};
     }
-    const { webToken, listening = true } = await chrome.storage.local.get([
+    const {
+      webToken,
+      listening = true,
+      pausePending,
+    } = await chrome.storage.local.get([
       "webToken",
       "listening",
+      "pausePending",
     ]);
     if (!webToken) throw new Error("Pair your browser first.");
+    if (evidence) {
+      const { inspectApprovedTargets } = await chrome.storage.local.get(
+        "inspectApprovedTargets",
+      );
+      if (!listening || pauseRequested || !inspectApprovedTargets)
+        throw new Error("Capture or listening is paused.");
+      if (message.type === "evidence_request") return sync();
+      if (
+        typeof message.result !== "string" ||
+        !message.result.trim() ||
+        message.result.length > 16000
+      )
+        throw new Error("Invalid preview.");
+      return api("/api/browser/device", webToken, {
+        action: "result",
+        commandId: message.commandId,
+        result: message.result,
+      });
+    }
     if (message.type === "start" || message.type === "youtube") {
+      if (message.type === "start" && pausePending) {
+        const result = await syncPause(webToken);
+        if (result.pausePending)
+          throw new Error(
+            "Still paused. Reconnect to inventashif.tech before resuming.",
+          );
+      }
       await chrome.storage.local.set(
         message.type === "start"
           ? { listening: true }
@@ -145,17 +219,14 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
       );
       if (message.type === "start" && generation === stopGeneration)
         pauseRequested = false;
+      if (message.type === "start") return sync().catch(() => ({}));
       return sync();
     }
     if (message.type === "poll") return sync();
     if (message.type === "stop") {
-      await chrome.storage.local.set({ listening: false });
-      await chrome.alarms.clear(alarm);
-      await chrome.action.setBadgeText({ text: "OFF" });
-      return api("/api/browser/device", webToken, {
-        action: "poll",
-        enabled: false,
-      });
+      await chrome.storage.local.set({ listening: false, pausePending: true });
+      await chrome.storage.session.remove(["connectedAt", "connectionError"]);
+      return sync();
     }
     if (message.type === "reply") {
       if (!listening || pauseRequested) return { allowed: false };
