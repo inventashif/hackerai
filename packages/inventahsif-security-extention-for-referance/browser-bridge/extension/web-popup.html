@@ -7,7 +7,7 @@
   </head>
   <body>
     <h1>Inventashif Security</h1>
-    <p>Share a page with your Agent on inventashif.tech.</p>
+    <p>Review browser requests from your Agent on inventashif.tech.</p>
     <a href="https://inventashif.tech/browser" target="_blank" rel="noreferrer"
       >Pair or manage browsers</a
     >
@@ -35,23 +35,30 @@
       a new tab</label
     >
     <section id="request" hidden>
-      <h2>Page context requested</h2>
-      <p>
-        Preview this tab and remove anything private. Sharing adds the text to
-        the requesting chat and may send it to the model provider.
-      </p>
-      <button id="preview">Preview visible text</button>
-      <label
-        >Text to share
-        <textarea id="text" rows="7" maxlength="16000"></textarea>
-      </label>
-      <button id="share" disabled>Share preview</button>
+      <div id="page-request">
+        <h2>Page context requested</h2>
+        <p>
+          Preview this tab and remove anything private. Sharing adds the text to
+          the requesting chat and may send it to the model provider.
+        </p>
+        <button id="preview">Preview visible text</button>
+        <label
+          >Text to share
+          <textarea id="text" rows="7" maxlength="16000"></textarea>
+        </label>
+        <button id="share" disabled>Share preview</button>
+      </div>
+      <div id="link-request" hidden>
+        <h2>Open a link?</h2>
+        <p id="destination"></p>
+        <button id="approve-link" disabled>Open this link</button>
+      </div>
       <button id="deny">Decline</button>
     </section>
     <p id="status" role="status"></p>
     <p>
-      Listening continues in the background while Chrome runs. A READ badge
-      means a page has been requested. You choose what text to share.
+      Listening continues in the background while Chrome runs. A READ or LINK
+      badge means a request is waiting for your review.
     </p>
     <script type="module" src="web-popup.js"></script>
   </body>

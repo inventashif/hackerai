@@ -174,6 +174,51 @@ describe("browser bridge lifecycle and authorization", () => {
       (await run("commandStatus", { userId: "owner", commandId })).result,
     ).toBe('{"clicked":true}');
   });
+  it("binds link approval to the exact destination on a compatible device", async () => {
+    const request = { kind: "open_link", destination: "https://example.com" };
+    await expect(enqueue(request)).rejects.toThrow("Update the Chrome");
+    const tokenHash = "b".repeat(64);
+    const poll = { tokenHash, enabled: true, reviewedNavigation: true };
+    await run("poll", poll);
+    await expect(
+      enqueue({ ...request, destination: "https://user@example.com/" }),
+    ).rejects.toThrow("embedded credentials");
+    const commandId = await enqueue(request);
+    const { command } = await run("poll", poll);
+    expect(command.destination).toBe("https://example.com/");
+    const deviceAction = { tokenHash, commandId };
+    await expect(
+      run("deviceCommand", {
+        ...deviceAction,
+        action: "result",
+        result: "opened",
+      }),
+    ).rejects.toThrow("Unconfirmed");
+    const dispatch = { ...deviceAction, action: "dispatch" };
+    expect(
+      (
+        await run("deviceCommand", {
+          ...dispatch,
+          destination: "https://example.org/",
+        })
+      ).allowed,
+    ).toBe(false);
+    const approval = { ...dispatch, destination: command.destination };
+    expect((await run("deviceCommand", approval)).allowed).toBe(true);
+    expect((await run("deviceCommand", approval)).allowed).toBe(false);
+    await run("deviceCommand", {
+      ...deviceAction,
+      action: "result",
+      result: "opened",
+    });
+    const next = await enqueue({ ...request, callId: "tool-2" });
+    expect(
+      (await run("poll", { tokenHash, enabled: true })).command,
+    ).toBeNull();
+    expect(
+      (await run("deviceCommand", { ...approval, commandId: next })).allowed,
+    ).toBe(false);
+  });
   it("rejects wrong tokens and cross-owner devices, status and revocation", async () => {
     await expect(
       run("poll", { tokenHash: "wrong", enabled: true }),

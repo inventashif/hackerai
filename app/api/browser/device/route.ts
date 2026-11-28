@@ -16,8 +16,13 @@ const schema = z.discriminatedUnion("action", [
     enabled: z.boolean(),
     background: z.boolean().optional(),
     youtube: z.boolean().optional(),
+    reviewedNavigation: z.boolean().optional(),
   }),
-  z.object({ action: z.literal("dispatch"), commandId }),
+  z.object({
+    action: z.literal("dispatch"),
+    commandId,
+    destination: z.string().max(2000).optional(),
+  }),
   z.object({ action: z.literal("check"), commandId }),
   z.object({
     action: z.literal("result"),
@@ -48,6 +53,7 @@ export async function POST(request: Request) {
           enabled: body.enabled,
           background: !!body.background,
           youtube: !!body.youtube,
+          reviewedNavigation: !!body.reviewedNavigation,
         }),
       );
     return browserResponse(

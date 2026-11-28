@@ -28,7 +28,8 @@ const assert = require("node:assert/strict");
       globalThis.replies = [];
       globalThis.networkDown = false;
       globalThis.openRequested = false;
-      globalThis.dispatched = false;
+      globalThis.dispatched = new Set();
+      globalThis.linkRequest = null;
       globalThis.fetch = async (url, options) => {
         if (globalThis.networkDown) throw new TypeError("Failed to fetch");
         if (url === "https://inventashif.tech/api/browser/pair")
@@ -43,11 +44,18 @@ const assert = require("node:assert/strict");
           throw new Error("Unexpected request");
         const body = JSON.parse(options.body);
         if (body.action === "dispatch") {
-          const allowed = !globalThis.dispatched;
-          globalThis.dispatched = true;
+          const allowed = !globalThis.dispatched.has(body.commandId);
+          globalThis.dispatched.add(body.commandId);
           return Response.json({ allowed });
         }
-        if (body.action === "result") globalThis.replies.push(body);
+        if (body.action === "result") {
+          globalThis.replies.push(body);
+          if (body.commandId === globalThis.linkRequest?.id)
+            globalThis.linkRequest = null;
+        }
+        if (body.action === "poll" && body.enabled && body.reviewedNavigation)
+          if (globalThis.linkRequest)
+            return Response.json({ command: globalThis.linkRequest });
         if (
           body.action === "poll" &&
           body.enabled &&
@@ -149,10 +157,47 @@ const assert = require("node:assert/strict");
       commandId: "open",
       result: "opened",
     });
+    const destination = "https://example.com/approved";
+    const queueLink = (id) =>
+      worker.evaluate(
+        ({ id, destination }) => {
+          globalThis.openRequested = false;
+          globalThis.linkRequest = {
+            id,
+            destination,
+            kind: "open_link",
+            expiresAt: Date.now() + 90000,
+          };
+        },
+        { id, destination },
+      );
+    const tabsBeforeApproval = browser.pages().length;
+    await queueLink("declined-link");
+    await popup.locator("#check").click();
+    await popup.locator("#destination").getByText(destination).waitFor();
+    assert.equal(browser.pages().length, tabsBeforeApproval);
+    await popup.locator("#deny").click();
+    await popup.getByText("Declined.", { exact: true }).waitFor();
+    assert.equal(browser.pages().length, tabsBeforeApproval);
+    await queueLink("approved-link");
+    await popup.locator("#check").click();
+    await popup.locator("#destination").getByText(destination).waitFor();
+    assert.equal(browser.pages().length, tabsBeforeApproval);
+    const approvedTab = browser.waitForEvent("page");
+    await popup.locator("#approve-link").click();
+    await (await approvedTab).waitForURL(destination);
+    await popup
+      .getByText("Chrome opened a new tab.", { exact: true })
+      .waitFor();
+    assert.deepEqual((await worker.evaluate(() => globalThis.replies)).at(-1), {
+      action: "result",
+      commandId: "approved-link",
+      result: "opened",
+    });
     await popup.locator("#stop").click();
     await popup.getByText("Stopped waiting.", { exact: true }).waitFor();
     console.log(
-      "PASS: six-digit pairing, failure and reconnect indicators, manual sharing, opt-in YouTube tab with no duplicate, Stop; fixture transport.",
+      "PASS: six-digit pairing, reconnect indicators, manual sharing, opt-in YouTube without duplicate, exact HTTPS link review and decline, Stop; fixture transport.",
     );
   } finally {
     await browser.close();

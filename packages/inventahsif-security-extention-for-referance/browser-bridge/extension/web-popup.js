@@ -16,6 +16,8 @@ function clearRequest() {
   request = undefined;
   $("request").hidden = true;
   $("share").disabled = true;
+  $("approve-link").disabled = true;
+  $("destination").textContent = "";
   $("text").value = "";
 }
 
@@ -35,17 +37,24 @@ async function poll(run) {
   try {
     if (request?.expiresAt <= Date.now()) {
       clearRequest();
-      $("status").textContent = "Page request expired.";
+      $("status").textContent = "Browser request expired.";
     }
     const { command } = await send({ type: "poll" });
     if (run !== generation) return;
     if (!command || (request && request.id !== command.id)) clearRequest();
     if (command && !request) {
       request = command;
+      const link = command.kind === "open_link";
       $("request").hidden = false;
-      $("preview").disabled = false;
+      $("page-request").hidden = link;
+      $("link-request").hidden = !link;
+      $("destination").textContent = link ? command.destination : "";
+      $("preview").disabled = link;
+      $("approve-link").disabled = !link;
       $("deny").disabled = false;
-      $("status").textContent = "Review and share the page, or decline.";
+      $("status").textContent = link
+        ? "Review the destination before opening the link."
+        : "Review and share the page, or decline.";
     }
     if (!command)
       $("status").textContent = "Connected. No page request pending.";
@@ -92,8 +101,10 @@ function action(id, handler) {
       $("wait").disabled = waiting;
       $("stop").disabled = !waiting;
       $("check").disabled = !waiting;
-      $("preview").disabled = !request;
-      $("share").disabled = !request || !$("text").value.trim();
+      const pageRequest = request && !request.kind;
+      $("preview").disabled = !pageRequest;
+      $("share").disabled = !pageRequest || !$("text").value.trim();
+      $("approve-link").disabled = request?.kind !== "open_link";
       $("deny").disabled = !request;
     }
   };
@@ -165,6 +176,7 @@ action("stop", async () => {
   $("status").textContent = "Stopped waiting.";
 });
 action("preview", async () => {
+  if (!request || request.kind) return;
   if (typeof tabId !== "number")
     throw new Error("Open this popup on the page you want to share.");
   const selected = request;
@@ -179,24 +191,35 @@ action("preview", async () => {
   $("text").value = preview.result;
 });
 
-for (const id of ["share", "deny"])
+for (const id of ["share", "deny", "approve-link"])
   action(id, async () => {
     if (!request || request.expiresAt <= Date.now())
-      throw new Error("Page request expired.");
+      throw new Error("Browser request expired.");
+    const { id: commandId, kind, destination } = request;
+    const link = kind === "open_link";
+    if (id !== "deny" && link !== (id === "approve-link")) return;
     $("share").disabled = true;
     $("deny").disabled = true;
-    const { allowed } = await send({
-      type: "reply",
-      commandId: request.id,
-      denied: id === "deny",
-      result: $("text").value,
-    });
+    $("approve-link").disabled = true;
+    const { allowed } = await send(
+      id === "approve-link"
+        ? { type: "approve_link", commandId, destination }
+        : {
+            type: "reply",
+            commandId,
+            denied: id === "deny",
+            link,
+            result: $("text").value,
+          },
+    );
     clearRequest();
     $("status").textContent = allowed
       ? id === "deny"
         ? "Declined."
-        : "Reviewed text shared."
-      : "Request already closed or cancelled.";
+        : link
+          ? "Chrome opened a new tab."
+          : "Reviewed text shared."
+      : "No confirmation. Check Chrome before retrying.";
   });
 $("youtube").onchange = async () => {
   try {

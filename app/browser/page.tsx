@@ -105,8 +105,13 @@ export default function BrowserConnections() {
         </li>
         <li>
           On the page to share, open the popup when its badge says READ. Preview
-          and edit the text before sharing. For “open YouTube,” turn on Allow
-          opening YouTube in the popup first.
+          and edit the text before sharing.
+        </li>
+        <li>
+          To open a link, ask in Agent chat and review the destination when the
+          popup badge says LINK. Click Open this link or Decline. The popup also
+          has an optional setting to open the YouTube homepage without asking
+          each time.
         </li>
       </ol>
       <label className="block">

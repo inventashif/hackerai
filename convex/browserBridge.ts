@@ -9,6 +9,25 @@ const terminal = new Set(["done", "failed", "cancelled"]);
 const connectionFresh = (device: { last_seen: number; background?: boolean }) =>
   device.last_seen > 0 &&
   Date.now() - device.last_seen < (device.background ? 150_000 : 30_000);
+
+function normalizeDestination(raw: string | undefined) {
+  let url: URL;
+  try {
+    url = new URL(raw ?? "");
+  } catch {
+    throw new ConvexError("Provide a valid HTTPS link.");
+  }
+  if (
+    url.protocol !== "https:" ||
+    url.username ||
+    url.password ||
+    url.href.length > 2000
+  )
+    throw new ConvexError(
+      "Provide an HTTPS link without embedded credentials.",
+    );
+  return url.href;
+}
 async function deviceByToken(ctx: QueryCtx, tokenHash: string) {
   const device = await ctx.db
     .query("browser_devices")
@@ -138,6 +157,7 @@ export const listDevices = query({
         capabilities: {
           reviewedPageText: true,
           openYouTube: !!d.youtube,
+          reviewedNavigation: !!d.reviewed_navigation,
           screenshots: false,
           clickOrType: false,
           arbitraryNavigation: false,
@@ -175,7 +195,10 @@ export const enqueue = mutation({
     chatId: v.string(),
     deviceId: v.id("browser_devices"),
     callId: v.string(),
-    kind: v.optional(v.literal("open_youtube")),
+    kind: v.optional(
+      v.union(v.literal("open_youtube"), v.literal("open_link")),
+    ),
+    destination: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     validateServiceKey(args.serviceKey);
@@ -198,10 +221,20 @@ export const enqueue = mutation({
       throw new ConvexError(
         "Chrome has not confirmed it is listening. Open the extension popup and click Check connection, or Resume listening if paused.",
       );
-    if (args.kind && !device.youtube)
+    if (args.kind === "open_youtube" && !device.youtube)
       throw new ConvexError(
         "Opening YouTube is supported, but is not enabled on this device. Turn on Allow the Agent to open YouTube in a new tab in the extension and wait for confirmation.",
       );
+    if (args.kind === "open_link" && !device.reviewed_navigation)
+      throw new ConvexError(
+        "Update the Chrome extension from /browser and check the connection to request links.",
+      );
+    if (args.kind !== "open_link" && args.destination !== undefined)
+      throw new ConvexError("Only a link request can specify a destination.");
+    const destination =
+      args.kind === "open_link"
+        ? normalizeDestination(args.destination)
+        : undefined;
     const existing = await ctx.db
       .query("browser_commands")
       .withIndex("by_call", (q) =>
@@ -209,7 +242,11 @@ export const enqueue = mutation({
       )
       .unique();
     if (existing) {
-      if (existing.device_id !== device._id || existing.kind !== args.kind)
+      if (
+        existing.device_id !== device._id ||
+        existing.kind !== args.kind ||
+        existing.destination !== destination
+      )
         throw new Error("Conflicting browser command ID");
       return existing._id;
     }
@@ -231,6 +268,7 @@ export const enqueue = mutation({
       chat_id: args.chatId,
       call_id: args.callId,
       ...(args.kind && { kind: args.kind }),
+      ...(destination && { destination }),
       state: "queued",
       expires_at: Date.now() + 90_000,
       purge_at: Date.now() + 3600_000,
@@ -259,6 +297,7 @@ export const poll = mutation({
     enabled: v.boolean(),
     background: v.optional(v.boolean()),
     youtube: v.optional(v.boolean()),
+    reviewedNavigation: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     validateServiceKey(args.serviceKey);
@@ -269,6 +308,7 @@ export const poll = mutation({
       enabled: args.enabled,
       background: !!args.background,
       youtube: !!args.background && !!args.youtube,
+      reviewed_navigation: !!args.reviewedNavigation,
     });
     const commands = await ctx.db
       .query("browser_commands")
@@ -280,7 +320,9 @@ export const poll = mutation({
       if (terminal.has(command.state)) continue;
       if (
         !args.enabled ||
-        (command.kind && (!args.background || !args.youtube)) ||
+        (command.kind === "open_youtube" &&
+          (!args.background || !args.youtube)) ||
+        (command.kind === "open_link" && !args.reviewedNavigation) ||
         command.expires_at <= Date.now() ||
         !(await chatActive(ctx, command.chat_id, command.user_id))
       ) {
@@ -302,6 +344,7 @@ export const poll = mutation({
         id: request._id,
         expiresAt: request.expires_at,
         ...(request.kind && { kind: request.kind }),
+        ...(request.destination && { destination: request.destination }),
       },
     };
   },
@@ -319,6 +362,7 @@ export const deviceCommand = mutation({
     ),
     result: v.optional(v.string()),
     error: v.optional(v.string()),
+    destination: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     validateServiceKey(args.serviceKey);
@@ -340,11 +384,14 @@ export const deviceCommand = mutation({
     }
     if (command.state !== "claimed") throw new Error("Command not claimed");
     if (args.action === "dispatch") {
-      if (
-        command.kind !== "open_youtube" ||
-        !device.youtube ||
-        command.dispatched
-      )
+      const canOpen =
+        command.kind === "open_youtube"
+          ? device.youtube && args.destination === undefined
+          : command.kind === "open_link" &&
+            device.reviewed_navigation &&
+            command.destination !== undefined &&
+            command.destination === args.destination;
+      if (!canOpen || command.dispatched)
         return { allowed: false, accepted: false };
       await ctx.db.patch(command._id, { dispatched: true });
     }

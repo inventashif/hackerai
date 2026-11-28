@@ -119,6 +119,7 @@ export default defineSchema({
     last_seen: v.number(),
     background: v.optional(v.boolean()),
     youtube: v.optional(v.boolean()),
+    reviewed_navigation: v.optional(v.boolean()),
     enabled: v.boolean(),
     revoked: v.boolean(),
   })
@@ -129,7 +130,10 @@ export default defineSchema({
     user_id: v.string(),
     chat_id: v.string(),
     call_id: v.string(),
-    kind: v.optional(v.literal("open_youtube")),
+    kind: v.optional(
+      v.union(v.literal("open_youtube"), v.literal("open_link")),
+    ),
+    destination: v.optional(v.string()),
     dispatched: v.optional(v.boolean()),
     state: v.union(
       v.literal("queued"),
