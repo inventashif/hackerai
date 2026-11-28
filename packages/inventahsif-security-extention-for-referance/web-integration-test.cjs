@@ -26,7 +26,11 @@ const assert = require("node:assert/strict");
       (await browser.waitForEvent("serviceworker"));
     await worker.evaluate(() => {
       globalThis.replies = [];
+      globalThis.networkDown = false;
+      globalThis.openRequested = false;
+      globalThis.dispatched = false;
       globalThis.fetch = async (url, options) => {
+        if (globalThis.networkDown) throw new TypeError("Failed to fetch");
         if (url === "https://inventashif.tech/api/browser/pair")
           return Response.json({
             token: "fixture-token",
@@ -38,7 +42,25 @@ const assert = require("node:assert/strict");
         )
           throw new Error("Unexpected request");
         const body = JSON.parse(options.body);
+        if (body.action === "dispatch") {
+          const allowed = !globalThis.dispatched;
+          globalThis.dispatched = true;
+          return Response.json({ allowed });
+        }
         if (body.action === "result") globalThis.replies.push(body);
+        if (
+          body.action === "poll" &&
+          body.enabled &&
+          body.youtube &&
+          globalThis.openRequested
+        )
+          return Response.json({
+            command: {
+              id: "open",
+              kind: "open_youtube",
+              expiresAt: Date.now() + 90000,
+            },
+          });
         if (
           body.action === "poll" &&
           body.enabled &&
@@ -93,10 +115,44 @@ const assert = require("node:assert/strict");
         result: "Reviewed excerpt only",
       },
     ]);
+    await worker.evaluate(() => {
+      globalThis.networkDown = true;
+    });
+    await popup.locator("#check").click();
+    await popup
+      .locator("#device")
+      .getByText(/Cannot reach inventashif.tech/)
+      .waitFor();
+    await worker.evaluate(() => {
+      globalThis.networkDown = false;
+    });
+    await popup.locator("#check").click();
+    await popup
+      .getByText("Fixture Chrome · Pairing saved · Connected", { exact: true })
+      .waitFor();
+    await popup.locator("#youtube").check();
+    await worker.evaluate(() => {
+      globalThis.openRequested = true;
+    });
+    const opened = browser.waitForEvent("page");
+    await popup.locator("#check").click();
+    await (await opened).waitForURL("https://www.youtube.com/");
+    await popup.locator("#check").click();
+    assert.equal(
+      browser
+        .pages()
+        .filter((page) => page.url() === "https://www.youtube.com/").length,
+      1,
+    );
+    assert.deepEqual((await worker.evaluate(() => globalThis.replies)).at(-1), {
+      action: "result",
+      commandId: "open",
+      result: "opened",
+    });
     await popup.locator("#stop").click();
     await popup.getByText("Stopped waiting.", { exact: true }).waitFor();
     console.log(
-      "PASS: installed extension pairing, preview, privacy exclusions, manual sharing, Stop; fixture transport only.",
+      "PASS: six-digit pairing, failure and reconnect indicators, manual sharing, opt-in YouTube tab with no duplicate, Stop; fixture transport.",
     );
   } finally {
     await browser.close();

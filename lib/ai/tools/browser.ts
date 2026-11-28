@@ -1,5 +1,6 @@
 import { tool, type ToolSet } from "ai";
 import { z } from "zod";
+import { ConvexError } from "convex/values";
 import { setTimeout as delay } from "node:timers/promises";
 import type { ToolContext } from "@/types";
 import {
@@ -53,11 +54,14 @@ export function createBrowserTools(
             ok: false,
             error: "No confirmed result before expiry. Do not report success.",
           };
-        } catch {
+        } catch (error) {
           return {
             ok: false,
-            error:
-              "Request unavailable or stopped. Check browser_status and the device's allowed capabilities.",
+            error: abortSignal?.aborted
+              ? "The browser request was cancelled."
+              : error instanceof ConvexError && typeof error.data === "string"
+                ? error.data
+                : "The browser service did not confirm this request. Check the extension connection and try again.",
           };
         } finally {
           if (commandId)

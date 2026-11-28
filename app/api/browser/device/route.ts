@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ConvexError } from "convex/values";
 import {
   browserEnabled,
   browserMutation,
@@ -52,13 +53,21 @@ export async function POST(request: Request) {
     return browserResponse(
       await browserMutation("deviceCommand", { tokenHash, ...body }),
     );
-  } catch {
+  } catch (error) {
+    if (
+      error instanceof ConvexError &&
+      error.data === "Browser credential expired or revoked"
+    )
+      return browserResponse(
+        { error: "Pairing expired or revoked. Generate a new pairing code." },
+        401,
+      );
     return browserResponse(
       {
         error:
-          "Browser credential or command unavailable. Reconnect from the website.",
+          "Browser service could not process this request. Retry connection.",
       },
-      401,
+      503,
     );
   }
 }

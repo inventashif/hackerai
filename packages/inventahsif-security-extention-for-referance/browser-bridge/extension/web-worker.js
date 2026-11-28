@@ -15,10 +15,10 @@ async function api(path, token, body) {
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(10000),
   });
-  if (!response.ok)
-    throw new Error(
-      `Website connection failed (${response.status}). Check your pairing.`,
-    );
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || `Website returned HTTP ${response.status}.`);
+  }
   return response.json();
 }
 
@@ -37,9 +37,9 @@ async function sync() {
     youtube = false,
   } = await chrome.storage.local.get(["webToken", "listening", "youtube"]);
   if (!webToken || !listening) return { command: null };
-  if (!(await chrome.alarms.get(alarm)))
-    await chrome.alarms.create(alarm, { periodInMinutes: 1 });
   try {
+    if (!(await chrome.alarms.get(alarm)))
+      await chrome.alarms.create(alarm, { periodInMinutes: 1 });
     const { command } = await api("/api/browser/device", webToken, {
       action: "poll",
       enabled: true,
@@ -83,7 +83,10 @@ async function sync() {
   } catch (error) {
     await chrome.storage.session.set({
       connectedAt: 0,
-      connectionError: error.message,
+      connectionError:
+        error.name === "TimeoutError" || error instanceof TypeError
+          ? "Cannot reach inventashif.tech. Check the website, then retry."
+          : error.message,
     });
     await chrome.action.setBadgeText({ text: "!" });
     throw error;
@@ -111,7 +114,8 @@ chrome.runtime.onMessage.addListener((message, sender, respond) => {
         listening: true,
         youtube: false,
       });
-      return sync();
+      await sync().catch(() => {});
+      return {};
     }
     const { webToken } = await chrome.storage.local.get("webToken");
     if (!webToken) throw new Error("Pair your browser first.");

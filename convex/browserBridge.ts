@@ -1,18 +1,21 @@
 import { internalMutation, mutation, query } from "./_generated/server";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { makeFunctionReference } from "convex/server";
-import { v } from "convex/values";
+import { ConvexError, v } from "convex/values";
 import { validateServiceKey } from "./lib/utils";
 
 const auth = { serviceKey: v.string() };
 const terminal = new Set(["done", "failed", "cancelled"]);
+const connectionFresh = (device: { last_seen: number; background?: boolean }) =>
+  device.last_seen > 0 &&
+  Date.now() - device.last_seen < (device.background ? 150_000 : 30_000);
 async function deviceByToken(ctx: QueryCtx, tokenHash: string) {
   const device = await ctx.db
     .query("browser_devices")
     .withIndex("by_token", (q) => q.eq("token_hash", tokenHash))
     .unique();
   if (!device || device.revoked || device.expires_at <= Date.now())
-    throw new Error("Browser credential expired or revoked");
+    throw new ConvexError("Browser credential expired or revoked");
   return device;
 }
 async function clean(ctx: MutationCtx) {
@@ -123,9 +126,14 @@ export const listDevices = query({
         id: d._id,
         name: d.name,
         expiresAt: d.expires_at,
-        online:
-          d.enabled &&
-          Date.now() - d.last_seen < (d.background ? 150_000 : 30_000),
+        online: d.enabled && connectionFresh(d),
+        connection: !d.last_seen
+          ? "never_connected"
+          : !d.enabled
+            ? "paused"
+            : connectionFresh(d)
+              ? "recent_heartbeat"
+              : "stale",
         lastSeenUtc: d.last_seen ? new Date(d.last_seen).toISOString() : null,
         capabilities: {
           reviewedPageText: true,
@@ -173,7 +181,9 @@ export const enqueue = mutation({
     validateServiceKey(args.serviceKey);
     await clean(ctx);
     if (!(await chatActive(ctx, args.chatId, args.userId)))
-      throw new Error("Chat stopped or unavailable");
+      throw new ConvexError(
+        "Chat stopped or unavailable. Send a new message in Agent mode.",
+      );
     const device = await ctx.db.get(args.deviceId);
     if (
       !device ||
@@ -181,15 +191,16 @@ export const enqueue = mutation({
       device.revoked ||
       device.expires_at <= Date.now()
     )
-      throw new Error("Browser unavailable. Pair again from the website.");
-    if (
-      args.kind &&
-      (!device.youtube ||
-        !device.enabled ||
-        Date.now() - device.last_seen >= 150000)
-    )
-      throw new Error(
-        "Enable listening and Allow opening YouTube in extension 2.1 or later.",
+      throw new ConvexError(
+        "This pairing is unavailable or expired. Select a current device from browser_status or pair again.",
+      );
+    if (!connectionFresh(device) || !device.enabled)
+      throw new ConvexError(
+        "Chrome has not confirmed it is listening. Open the extension popup and click Check connection, or Resume listening if paused.",
+      );
+    if (args.kind && !device.youtube)
+      throw new ConvexError(
+        "Opening YouTube is supported, but is not enabled on this device. Turn on Allow the Agent to open YouTube in a new tab in the extension and wait for confirmation.",
       );
     const existing = await ctx.db
       .query("browser_commands")
@@ -211,7 +222,9 @@ export const enqueue = mutation({
         (c) => !terminal.has(c.state) && c.expires_at > Date.now(),
       ).length >= 10
     )
-      throw new Error("Browser queue full");
+      throw new ConvexError(
+        "Browser queue full. Cancel old requests or wait for them to finish.",
+      );
     const id = await ctx.db.insert("browser_commands", {
       device_id: device._id,
       user_id: args.userId,

@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Inventahsif Security Browser Bridge",
   "short_name": "Inventahsif Bridge",
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Review and share a page with your inventashif.tech Agent.",
   "minimum_chrome_version": "116",
   "permissions": ["scripting", "activeTab", "storage", "alarms"],

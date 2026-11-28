@@ -117,7 +117,9 @@ describe("browser bridge lifecycle and authorization", () => {
     expect(await run("listDevices", { userId: "owner" })).toHaveLength(1);
   });
   it("requires opt-in and authorizes a YouTube tab creation only once", async () => {
-    await expect(enqueue({ kind: "open_youtube" })).rejects.toThrow("Enable");
+    await expect(enqueue({ kind: "open_youtube" })).rejects.toThrow(
+      "not enabled",
+    );
     const poll = {
       tokenHash: "b".repeat(64),
       enabled: true,

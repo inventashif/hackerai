@@ -30,7 +30,7 @@ async function stop() {
   await send({ type: "stop" });
 }
 
-async function poll(run, deadline) {
+async function poll(run) {
   if (run !== generation) return;
   try {
     if (request?.expiresAt <= Date.now()) {
@@ -47,11 +47,13 @@ async function poll(run, deadline) {
       $("deny").disabled = false;
       $("status").textContent = "Review and share the page, or decline.";
     }
-    timer = setTimeout(() => poll(run, deadline), 4000);
+    if (!command)
+      $("status").textContent = "Connected. No page request pending.";
+    timer = setTimeout(() => poll(run), 4000);
   } catch (error) {
     if (run !== generation) return;
     clearRequest();
-    timer = setTimeout(() => poll(run, deadline), 10000);
+    timer = setTimeout(() => poll(run), 10000);
     $("status").textContent = error.message;
   }
 }
@@ -89,6 +91,7 @@ function action(id, handler) {
       $("pair").disabled = false;
       $("wait").disabled = waiting;
       $("stop").disabled = !waiting;
+      $("check").disabled = !waiting;
       $("preview").disabled = !request;
       $("share").disabled = !request || !$("text").value.trim();
       $("deny").disabled = !request;
@@ -134,12 +137,13 @@ async function initialize() {
   const listen = await showDevice();
   const paired = !!(await chrome.storage.local.get("deviceName")).deviceName;
   $("setup").open = !paired;
+  $("check").disabled = !listen;
+  $("wait").disabled = !paired || listen;
+  $("stop").disabled = !listen;
   if (!listen) return;
   clearTimeout(timer);
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (typeof tab?.id !== "number")
-    throw new Error("Open the extension on a web page.");
-  tabId = tab.id;
+  tabId = tab?.id;
   waiting = true;
   $("status").textContent =
     "Waiting. Ask your Agent to review the page via your paired browser.";
@@ -147,6 +151,11 @@ async function initialize() {
   $("stop").disabled = false;
   void poll(++generation);
 }
+action("check", async () => {
+  clearTimeout(timer);
+  $("status").textContent = "Checking inventashif.tech…";
+  await poll(++generation);
+});
 action("wait", async () => {
   await send({ type: "start" });
   await initialize();
@@ -156,6 +165,8 @@ action("stop", async () => {
   $("status").textContent = "Stopped waiting.";
 });
 action("preview", async () => {
+  if (typeof tabId !== "number")
+    throw new Error("Open this popup on the page you want to share.");
   const selected = request;
   $("text").value = "";
   $("share").disabled = true;

@@ -1030,7 +1030,7 @@ export const createChatHandler = () => {
 
             if (tools.browser_status) {
               currentSystemPrompt +=
-                "\nFor the user's paired Chrome extension, use browser_status before describing access. Report its current device capabilities exactly. Pairing is not proof of listening or permission to read a page. Never infer screenshot, click, or typing support. The sandbox browser is a different browser; do not recommend installing agent-browser to control paired Chrome. When asked to open YouTube, use browser_open_youtube if enabled and wait for its confirmed result.";
+                "\nFor the user's paired Chrome extension, use browser_status before describing access. A recent heartbeat only means Chrome was recently seen. When asked to open YouTube, use browser_open_youtube. If it fails, give the returned error and next step; do not infer missing support from a failure, substitute browser_read_shared_page, or recommend sandbox agent-browser. Only report a tab opened when the tool confirms it. For reading, the user must open the extension, select Preview visible text, then Share preview. Do not claim screenshots, clicking, or typing are supported.";
             }
             const systemPromptTokens = safeCountTokens(currentSystemPrompt);
 
