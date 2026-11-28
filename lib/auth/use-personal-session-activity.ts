@@ -11,43 +11,54 @@ export function usePersonalSessionActivity(enabled: boolean) {
     let disposed = false;
     let pending = true; // Mounting the authenticated app counts as navigation.
     let inFlight = false;
+    let ended = false;
     let lastSent = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    const flush = async () => {
+    const flush = async (leaving = false) => {
       timer = undefined;
       if (
         disposed ||
+        ended ||
         inFlight ||
         !pending ||
-        document.visibilityState === "hidden"
+        (!leaving && document.visibilityState === "hidden")
       )
         return;
       pending = false;
       inFlight = true;
       lastSent = Date.now();
+      let retryOnActivity = false;
       try {
         const response = await fetch("/api/auth/session", {
           method: "POST",
           credentials: "include",
           cache: "no-store",
+          keepalive: true,
         });
         // 401 means the session is gone; retrying cannot revive it. The next
         // navigation will route to login. Retry only transient failures.
-        if (!response.ok && response.status !== 401) pending = true;
+        ended = response.status === 401;
+        retryOnActivity = !response.ok && !ended;
       } catch {
-        pending = true; // Retry only on subsequent activity/reconnect.
+        retryOnActivity = true;
       } finally {
         inFlight = false;
+        // Activity while this request was in flight still needs its own touch.
+        if (pending) schedule();
+        pending ||= retryOnActivity;
       }
+    };
+    const schedule = () => {
+      if (disposed || ended || inFlight || timer !== undefined) return;
+      timer = setTimeout(
+        () => void flush(),
+        Math.max(0, SESSION_ACTIVITY_INTERVAL_MS - (Date.now() - lastSent)),
+      );
     };
     const activity = () => {
       if (document.visibilityState === "hidden") return;
       pending = true;
-      if (timer === undefined)
-        timer = setTimeout(
-          flush,
-          Math.max(0, SESSION_ACTIVITY_INTERVAL_MS - (Date.now() - lastSent)),
-        );
+      schedule();
     };
     const events = ["pointerdown", "keydown", "scroll", "touchstart"] as const;
     for (const event of events)
@@ -55,15 +66,27 @@ export function usePersonalSessionActivity(enabled: boolean) {
     const resume = () => {
       if (pending) activity();
     };
+    const flushOnExit = () => {
+      if (timer !== undefined) {
+        clearTimeout(timer);
+        void flush(true);
+      }
+    };
+    const visibilityChanged = () => {
+      if (document.visibilityState === "hidden") flushOnExit();
+      else resume();
+    };
     window.addEventListener("online", resume);
-    document.addEventListener("visibilitychange", resume);
+    document.addEventListener("visibilitychange", visibilityChanged);
+    window.addEventListener("pagehide", flushOnExit);
     void flush();
     return () => {
       disposed = true;
       if (timer !== undefined) clearTimeout(timer);
       for (const event of events) window.removeEventListener(event, activity);
       window.removeEventListener("online", resume);
-      document.removeEventListener("visibilitychange", resume);
+      document.removeEventListener("visibilitychange", visibilityChanged);
+      window.removeEventListener("pagehide", flushOnExit);
     };
   }, [enabled]);
 }

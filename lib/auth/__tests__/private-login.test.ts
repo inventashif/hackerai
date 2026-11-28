@@ -4,17 +4,23 @@ import { NextRequest } from "next/server";
 import { sameOrigin, verifyLoginCredentials } from "../login-security";
 import { POST } from "@/app/api/auth/login/route";
 import { handlePersonalProxy } from "../personal-proxy";
+import { PERSONAL_COOKIE_NAME } from "../personal-mode";
+import {
+  PersonalSessionInvalidError,
+  verifyPersonalSessionToken,
+} from "../personal-jwt";
 
 // These tests intentionally run the production-cost scrypt derivation.
 jest.setTimeout(30_000);
 
 jest.mock("@/lib/db/convex-client", () => ({ getConvexClient: jest.fn() }));
 jest.mock("../personal-jwt", () => ({
+  PersonalSessionInvalidError: class extends Error {},
   signPersonalSessionToken: jest.fn().mockResolvedValue("signed-session"),
   serializePersonalSessionCookie: jest
     .fn()
     .mockReturnValue("hackerai-session=signed-session; HttpOnly; SameSite=Lax"),
-  verifyPersonalSessionToken: jest.fn().mockRejectedValue(new Error("invalid")),
+  verifyPersonalSessionToken: jest.fn(),
   signPersonalAccessToken: jest.fn(),
 }));
 const { getConvexClient } = jest.requireMock("@/lib/db/convex-client");
@@ -115,4 +121,17 @@ describe("private login boundary", () => {
       ).toBe(404);
     },
   );
+  it("does not redirect or clear the cookie on a temporary auth backend failure", async () => {
+    const req = new NextRequest("https://app.example/c/private-chat", {
+      headers: { Cookie: `${PERSONAL_COOKIE_NAME}=test-token` },
+    });
+    const verify = jest.mocked(verifyPersonalSessionToken);
+    verify.mockRejectedValueOnce(new Error("service unavailable"));
+    const unavailable = await handlePersonalProxy(req);
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.has("location")).toBe(false);
+    expect(unavailable.headers.has("set-cookie")).toBe(false);
+    verify.mockRejectedValueOnce(new PersonalSessionInvalidError());
+    expect((await handlePersonalProxy(req)).status).toBe(307);
+  });
 });

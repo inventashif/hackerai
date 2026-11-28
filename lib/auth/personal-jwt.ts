@@ -156,9 +156,10 @@ export async function signPersonalSessionToken(
 export async function verifyPersonalSessionSignature(
   token: string,
 ): Promise<JWTPayload & { jti: string }> {
+  const key = publicKey();
   let payload: JWTPayload;
   try {
-    ({ payload } = await jwtVerify(token, publicKey(), {
+    ({ payload } = await jwtVerify(token, key, {
       issuer: getPersonalJwtIssuer(),
       audience: `${getPersonalJwtAudience()}:session`,
       algorithms: [JWT_ALG],

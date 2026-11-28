@@ -87,13 +87,24 @@ export function AuthKitProvider({
   );
 
   const getAccessToken = useCallback(async () => {
-    const response = await fetch("/api/auth/personal-token", {
-      credentials: "include",
-      cache: "no-store",
-    });
-    if (!response.ok) return undefined;
-    const body = (await response.json()) as { accessToken?: string };
-    return body.accessToken;
+    for (const backoff of [0, 500, 1500]) {
+      if (backoff) await new Promise((resolve) => setTimeout(resolve, backoff));
+      try {
+        const response = await fetch("/api/auth/personal-token", {
+          credentials: "include",
+          cache: "no-store",
+          signal: AbortSignal.timeout(5000),
+        });
+        if (response.ok) {
+          const body = (await response.json()) as { accessToken?: string };
+          return body.accessToken;
+        }
+        if (response.status < 500) return undefined;
+      } catch {
+        // A connection loss while the browser wakes is not a logout.
+      }
+    }
+    return undefined;
   }, []);
 
   const tokens = useMemo<AccessTokenState>(

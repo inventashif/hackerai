@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PERSONAL_COOKIE_NAME } from "./personal-mode";
 import {
+  PersonalSessionInvalidError,
   signPersonalAccessToken,
   verifyPersonalSessionToken,
 } from "./personal-jwt";
@@ -38,8 +39,9 @@ export async function withAuth(): Promise<PersonalAuth | { user: null }> {
     const token = await resolveTokenFromRequest();
     if (!token) return { user: null };
     return await authFromToken(token);
-  } catch {
-    return { user: null };
+  } catch (error) {
+    if (error instanceof PersonalSessionInvalidError) return { user: null };
+    throw error;
   }
 }
 
@@ -59,8 +61,8 @@ export async function authkit(
   } else if (token) {
     try {
       session = await authFromToken(token);
-    } catch {
-      /* Fail closed. Never mint a visitor session. */
+    } catch (error) {
+      if (!(error instanceof PersonalSessionInvalidError)) throw error;
     }
   }
   const headersOut = new Headers();

@@ -7,12 +7,20 @@ export async function GET() {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
 
-  const auth = await withAuth();
-  if (!auth.user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const headers = { "Cache-Control": "no-store" };
+  try {
+    const auth = await withAuth();
+    if (!auth.user) {
+      return NextResponse.json(
+        { error: "Unauthorized" },
+        { status: 401, headers },
+      );
+    }
+    return NextResponse.json({ accessToken: auth.accessToken }, { headers });
+  } catch {
+    return NextResponse.json(
+      { error: "Session verification temporarily unavailable" },
+      { status: 503, headers },
+    );
   }
-
-  return NextResponse.json({
-    accessToken: "accessToken" in auth ? auth.accessToken : undefined,
-  });
 }

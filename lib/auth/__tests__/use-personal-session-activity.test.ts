@@ -68,4 +68,19 @@ describe("personal session activity", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+  it("flushes pending interaction before browser close without renewing on idle close", async () => {
+    renderHook(() => usePersonalSessionActivity(true));
+    await act(async () => {});
+    window.dispatchEvent(new Event("pagehide"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async () => {
+      window.dispatchEvent(new Event("keydown"));
+      window.dispatchEvent(new Event("pagehide"));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenLastCalledWith(
+      "/api/auth/session",
+      expect.objectContaining({ keepalive: true }),
+    );
+  });
 });

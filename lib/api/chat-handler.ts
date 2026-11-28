@@ -2614,24 +2614,38 @@ export const createChatHandler = () => {
         headers: {
           "Transfer-Encoding": "chunked",
         },
-        async consumeSseStream({ stream: sseStream }) {
-          try {
-            const streamContext = getStreamContext();
-            if (streamContext) {
-              const streamId = generateId();
-              await startStream({ chatId, streamId });
-              await streamContext.createNewResumableStream(
-                streamId,
-                () => sseStream,
-              );
+        consumeSseStream({ stream: sseStream }) {
+          const consume = async () => {
+            let output = sseStream;
+            try {
+              const streamContext = getStreamContext();
+              if (streamContext) {
+                const streamId = generateId();
+                await startStream({ chatId, streamId });
+                const resumable = await streamContext.createNewResumableStream(
+                  streamId,
+                  () => sseStream,
+                );
+                if (resumable) output = resumable;
+              }
+            } catch (error) {
+              phLogger.warn("Stream resumption setup failed", {
+                chatId,
+                error: error instanceof Error ? error.message : String(error),
+              });
             }
-          } catch (error) {
-            // Non-fatal: stream still works without resumability
-            phLogger.warn("Stream resumption setup failed", {
+            if (!output.locked) await output.pipeTo(new WritableStream());
+          };
+          // Keep consuming even if the browser disconnects or the resume
+          // store is unavailable. The segment can still save its messages
+          // and record a continuation for the server worker.
+          const completion = consume().catch((error) => {
+            phLogger.warn("Background stream consumption failed", {
               chatId,
               error: error instanceof Error ? error.message : String(error),
             });
-          }
+          });
+          after(completion);
         },
       });
     } catch (error) {

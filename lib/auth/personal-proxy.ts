@@ -37,7 +37,14 @@ export async function handlePersonalProxy(
     read
   ) {
     response = next();
-  } else if (pathname === "/api/auth/login" && request.method === "POST") {
+  } else if (
+    (pathname === "/api/auth/login" ||
+      pathname === "/api/auth/logout" ||
+      pathname === "/logout") &&
+    request.method === "POST"
+  ) {
+    // These routes enforce their own origin check. Sign-out must also be
+    // able to clear an expired cookie.
     response = next();
   } else if (
     (pathname === "/api/browser/pair" || pathname === "/api/browser/device") &&
@@ -47,27 +54,7 @@ export async function handlePersonalProxy(
     // The management endpoint and browser page still require website login.
     response = next();
   } else {
-    const { session } = await authkit(request);
-    if (!session.user) {
-      response =
-        pathname.startsWith("/api/") || pathname.startsWith("/trpc/") || !read
-          ? NextResponse.json(
-              { error: "Authentication required" },
-              { status: 401 },
-            )
-          : NextResponse.redirect(new URL("/login", request.url));
-    } else if (
-      !read &&
-      request.method !== "OPTIONS" &&
-      !sameOrigin(request) &&
-      // Header-secret auth is not ambient, so CSRF origin checks don't apply.
-      !isAgentWorkerRequest(request)
-    ) {
-      response = NextResponse.json(
-        { error: "Invalid request origin" },
-        { status: 403 },
-      );
-    } else response = next();
+    response = await authorize(request, next, read);
   }
   // Login tokens, pages, and private API responses must not be shared by a cache.
   if (!pathname.startsWith("/_next/static/"))
@@ -85,4 +72,45 @@ export async function handlePersonalProxy(
       "max-age=31536000; includeSubDomains",
     );
   return response;
+}
+
+async function authorize(
+  request: NextRequest,
+  next: () => NextResponse,
+  read: boolean,
+) {
+  const pathname = request.nextUrl.pathname;
+  try {
+    const { session } = await authkit(request);
+    if (!session.user) {
+      if (
+        pathname.startsWith("/api/") ||
+        pathname.startsWith("/trpc/") ||
+        !read
+      )
+        return NextResponse.json(
+          { error: "Authentication required" },
+          { status: 401 },
+        );
+      return NextResponse.redirect(new URL("/login", request.url));
+    }
+    if (
+      !read &&
+      request.method !== "OPTIONS" &&
+      !sameOrigin(request) &&
+      // Header-secret auth is not ambient, so CSRF origin checks don't apply.
+      !isAgentWorkerRequest(request)
+    ) {
+      return NextResponse.json(
+        { error: "Invalid request origin" },
+        { status: 403 },
+      );
+    }
+    return next();
+  } catch {
+    return NextResponse.json(
+      { error: "Session verification temporarily unavailable. Please retry." },
+      { status: 503 },
+    );
+  }
 }
