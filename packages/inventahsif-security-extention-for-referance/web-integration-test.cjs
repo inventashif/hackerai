@@ -1,11 +1,12 @@
 const { chromium } = require("playwright");
 const { mkdtemp, rm } = require("node:fs/promises");
 const path = require("node:path");
+const { tmpdir } = require("node:os");
 const assert = require("node:assert/strict");
 
 (async () => {
   const extension = path.join(__dirname, "browser-bridge/extension");
-  const profile = await mkdtemp("/tmp/opencode/page-share-");
+  const profile = await mkdtemp(path.join(tmpdir(), "hackerai-page-share-"));
   const browser = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
     headless: true,
@@ -228,7 +229,7 @@ const assert = require("node:assert/strict");
     assert.doesNotMatch(preview, /Private form value|private=query/);
     await popup.setViewportSize({ width: 390, height: 850 });
     await popup.screenshot({
-      path: "/tmp/opencode/inventashif-page-share-fixture.png",
+      path: path.join(tmpdir(), "inventashif-page-share-fixture.png"),
       fullPage: true,
     });
     assert.deepEqual(await worker.evaluate(() => globalThis.replies), []);
