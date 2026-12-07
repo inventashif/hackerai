@@ -80,7 +80,7 @@ export default function BrowserConnections() {
       <h1 className="text-2xl font-semibold">Connect your browser</h1>
       <p>
         Share a reviewed page excerpt directly with your Agent. OpenCode is not
-        required. Version 2.1.1 listens in the background while Chrome is
+        required. Version 2.3.1 listens in the background while Chrome is
         running.
       </p>
       <ol className="list-decimal space-y-2 pl-6">
