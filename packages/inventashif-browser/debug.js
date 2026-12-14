@@ -384,9 +384,10 @@ function decodeJwt(value) {
   const match = /^([\w-]+)\.([\w-]+)\.([\w-]*)$/.exec(String(value || ""));
   if (!match) return null;
   try {
-    return JSON.parse(
-      Buffer.from(match[2].replace(/-/g, "+").replace(/_/g, "/"), "base64"),
-    );
+    const base64 = match[2].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), "=");
+    // atob works in extension service workers; Buffer is Node-only.
+    return JSON.parse(atob(padded));
   } catch {
     return null;
   }

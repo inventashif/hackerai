@@ -547,13 +547,21 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 // --- debugging session events -------------------------------------------
-
-chrome.debugger.onEvent.addListener((source, method, params) => {
-  debug.handleEvent(source, method, params);
-});
-chrome.debugger.onDetach.addListener((source, reason) => {
-  const result = debug.handleDetach(source, reason);
-  if (result) post(panel, { type: "debug", ...result });
+// The debugger API exists only after the optional permission is granted,
+// so these listeners are registered when it becomes available.
+function listenForDebugEvents() {
+  if (!chrome.debugger?.onEvent) return;
+  chrome.debugger.onEvent.addListener((source, method, params) => {
+    debug.handleEvent(source, method, params);
+  });
+  chrome.debugger.onDetach.addListener((source, reason) => {
+    const result = debug.handleDetach(source, reason);
+    if (result) post(panel, { type: "debug", ...result });
+  });
+}
+listenForDebugEvents();
+chrome.permissions?.onAdded.addListener(({ permissions }) => {
+  if (permissions?.includes("debugger")) listenForDebugEvents();
 });
 // Track the tab the user last interacted with so actions without an explicit
 // tab id still target the right page.
@@ -566,6 +574,7 @@ chrome.action.onClicked.addListener((tab) => {
   if (tab?.id) panelTab = tab.id;
 });
 
-await permissions.loadPermissions();
-const { panelTab: savedTab } = await chrome.storage.local.get("panelTab");
-if (typeof savedTab === "number") panelTab = savedTab;
+void permissions.loadPermissions();
+chrome.storage.local.get("panelTab").then(({ panelTab: savedTab }) => {
+  if (typeof savedTab === "number") panelTab = savedTab;
+});
