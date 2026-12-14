@@ -113,9 +113,10 @@ export function OpenAIAccountsTab() {
       <div className="space-y-2">
         <h4 className="font-medium">Use your ChatGPT plan</h4>
         <p className="text-muted-foreground">
-          Connect a personal or work account for text chats here. Each account
-          uses its own allowance. Your VM saves your email and registration IDs.
-          After a server restart, sign in again.
+          Connect a personal or work account, then select its models in Agent
+          mode to analyze reports with your ChatGPT plan. Each account uses its
+          own allowance. Your VM saves your email and registration IDs. After a
+          server restart, sign in again.
         </p>
         <details className="text-muted-foreground">
           <summary className="cursor-pointer text-foreground">
