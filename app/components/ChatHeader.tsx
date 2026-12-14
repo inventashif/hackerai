@@ -29,6 +29,7 @@ import { captureUpgradeCtaImpression } from "@/lib/analytics/client";
 import { formatTaskTitle } from "@/app/utils/task-ui-copy";
 
 interface ChatHeaderProps {
+  browserControl?: React.ReactNode;
   hasMessages: boolean;
   hasActiveChat: boolean;
   chatTitle?: string | null;
@@ -48,6 +49,7 @@ interface ChatHeaderProps {
 }
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({
+  browserControl,
   hasMessages,
   hasActiveChat,
   chatTitle,
@@ -159,6 +161,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
             <div className="flex flex-1 gap-2 justify-between items-center">
               <div className="flex gap-[40px]"></div>
               <div className="flex gap-2 items-center">
+                {browserControl}
                 {/* Show sign in button for non-logged-in users */}
                 {!loading && !user && (
                   <Button
@@ -272,6 +275,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
+              {browserControl}
               {/* Share button stays in the desktop layout so title loading does not shift it. */}
               <button
                 aria-label="Share"

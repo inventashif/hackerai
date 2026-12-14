@@ -60,6 +60,7 @@ interface UseChatHandlersProps {
   isSendingNowRef: RefObject<boolean>;
   hasManuallyStoppedRef: RefObject<boolean>;
   activeTriggerRunRef?: RefObject<string | undefined>;
+  browserRequest?: RefObject<string | null>;
   resumeActiveRun?: () => void | Promise<void>;
   onStopCallback?: () => void;
   resetAutoContinueCount?: () => void;
@@ -95,6 +96,7 @@ export const useChatHandlers = ({
   isSendingNowRef,
   hasManuallyStoppedRef,
   activeTriggerRunRef,
+  browserRequest,
   resumeActiveRun,
   onStopCallback,
   resetAutoContinueCount,
@@ -179,11 +181,12 @@ export const useChatHandlers = ({
   // matters while restoring an approval before mode initialization completes.
   const shouldCancelTriggerRun = () =>
     Boolean(activeTriggerRunRef?.current) ||
-    shouldUseAgentLongForAgent({
-      mode: chatModeRef.current,
-      subscription: subscriptionRef.current,
-      isTauri: isTauriEnvironment(),
-    });
+    (browserRequest?.current !== chatId &&
+      shouldUseAgentLongForAgent({
+        mode: chatModeRef.current,
+        subscription: subscriptionRef.current,
+        isTauri: isTauriEnvironment(),
+      }));
 
   type AgentCancellationResult =
     | { outcome: "not_applicable" | "canceled" }
@@ -733,7 +736,9 @@ export const useChatHandlers = ({
     const hasProgress = messages.some(
       (m) =>
         m.role === "assistant" &&
-        (m.parts as any[])?.some((p) => p.type?.startsWith("tool-") && p.input != null),
+        (m.parts as any[])?.some(
+          (p) => p.type?.startsWith("tool-") && p.input != null,
+        ),
     );
 
     if (hasProgress) {
@@ -742,7 +747,9 @@ export const useChatHandlers = ({
       // backend fetch includes it (otherwise getMessagesByChatId would miss
       // progress that only lives in client state). Then send a hidden
       // continue prompt that resumes the agent loop.
-      const lastAssistant = [...messages].reverse().find((m) => m.role === "assistant");
+      const lastAssistant = [...messages]
+        .reverse()
+        .find((m) => m.role === "assistant");
       if (lastAssistant?.parts) {
         try {
           await saveAssistantMessage({
@@ -753,7 +760,10 @@ export const useChatHandlers = ({
             mode: chatModeRef.current,
           } as any);
         } catch (e) {
-          console.warn("[retry-continue] failed to persist partial assistant", e);
+          console.warn(
+            "[retry-continue] failed to persist partial assistant",
+            e,
+          );
         }
       }
       const { readReasoningTier } = await import("@/lib/utils/client-storage");
@@ -825,7 +835,9 @@ export const useChatHandlers = ({
           selectedModel: requestSelectedModel,
           reasoningTier: (() => {
             try {
-              const { readReasoningTier } = require("@/lib/utils/client-storage");
+              const {
+                readReasoningTier,
+              } = require("@/lib/utils/client-storage");
               return readReasoningTier() ?? undefined;
             } catch {
               return undefined;

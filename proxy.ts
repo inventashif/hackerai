@@ -254,6 +254,15 @@ export default async function proxy(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
+  // The extension has no ambient website session. This exact exchange
+  // endpoint verifies the signed, first-party challenge itself.
+  if (
+    pathname === "/api/browser/pair" &&
+    request.method === "POST" &&
+    request.headers.get("x-inventashif-panel") === "3"
+  )
+    return NextResponse.next();
+
   if (isUnsupportedRootPageRequest(request, pathname)) {
     return NextResponse.json(
       {

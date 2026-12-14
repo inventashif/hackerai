@@ -1,4 +1,6 @@
+import { exchangePanelTicket } from "@/lib/browser-bridge/panel";
 import {
+  readBrowserBody,
   browserEnabled,
   browserMutation,
   browserResponse,
@@ -9,6 +11,21 @@ import {
 } from "@/lib/browser-bridge/server";
 
 export async function POST(request: Request) {
+  if (request.headers.get("x-inventashif-panel") === "3") {
+    try {
+      return browserResponse(
+        await exchangePanelTicket(
+          request,
+          await readBrowserBody(request, 4096),
+        ),
+      );
+    } catch {
+      return browserResponse(
+        { error: "Reconnect this browser from your signed-in chat." },
+        401,
+      );
+    }
+  }
   if (!browserEnabled()) return browserResponse({ error: "Unavailable" }, 404);
   try {
     const code = deviceCredential(request, true);

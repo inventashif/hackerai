@@ -1,12 +1,14 @@
 import { NextRequest } from "next/server";
 import { z } from "zod";
 import {
+  browserEnabled,
   browserMutation,
   browserQuery,
   browserResponse,
   hashPairCode,
   newPairCode,
   readBrowserBody,
+  panelAllowed,
   requireBrowserOwner,
 } from "@/lib/browser-bridge/server";
 
@@ -14,6 +16,8 @@ export async function GET(request: NextRequest) {
   try {
     const userId = await requireBrowserOwner(request);
     return browserResponse({
+      panel: panelAllowed(userId),
+      legacy: browserEnabled(),
       devices: await browserQuery("listDevices", { userId }),
       pendingPairId: await browserQuery("pendingPairId", { userId }),
     });
@@ -40,6 +44,11 @@ export async function POST(request: NextRequest) {
       ])
       .parse(await readBrowserBody(request));
     if (body.action === "pair") {
+      if (!browserEnabled())
+        return browserResponse(
+          { error: "Use Connect browser in your chat." },
+          403,
+        );
       const code = newPairCode();
       const pairId = await browserMutation("createPair", {
         userId,

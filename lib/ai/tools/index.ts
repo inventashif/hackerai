@@ -49,7 +49,24 @@ import { createBrowserTools } from "./browser";
 
 export { isE2BSandbox };
 
+// Summarization can also ask for a sandbox independently of the tool list.
+class BrowserOnlyManager extends DefaultSandboxManager {
+  override async getSandbox(): Promise<never> {
+    throw new Error("Browser conversations do not have a sandbox.");
+  }
+  override getSandboxInfo() {
+    return null;
+  }
+  override getSandboxType() {
+    return undefined;
+  }
+  override getEffectivePreference() {
+    return "browser";
+  }
+}
+
 export type CreateToolsRuntimePolicy = {
+  browserOnly?: boolean;
   allowedToolNames?: readonly string[];
   additionalTools?: (context: ToolContext) => ToolSet;
   ptyScopeId?: string;
@@ -103,8 +120,9 @@ export const createTools = (
   }
 
   // Use HybridSandboxManager if sandboxPreference and serviceKey are provided
-  const sandboxManager: SandboxManager =
-    sandboxPreference && serviceKey
+  const sandboxManager: SandboxManager = runtimePolicy.browserOnly
+    ? new BrowserOnlyManager(userID, trackSandboxUsage)
+    : sandboxPreference && serviceKey
       ? new HybridSandboxManager(
           userID,
           trackSandboxUsage,
@@ -166,6 +184,9 @@ export const createTools = (
   };
 
   const buildTools = (): ToolSet => {
+    // Apply the boundary on every provider rebuild, including fallback.
+    // Browser evidence arrives with the user's message. No remote executor.
+    if (runtimePolicy.browserOnly) return {};
     // Create all available tools. This is intentionally a factory rather than a
     // one-time object so model-specific tool schemas can be rebuilt for
     // provider fallback legs.

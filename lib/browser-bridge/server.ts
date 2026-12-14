@@ -19,6 +19,20 @@ export function hashPairCode(code: string) {
   if (!key) throw new Error("Pairing unavailable");
   return createHmac("sha256", key).update(`browser-pair:${code}`).digest("hex");
 }
+export function panelAllowed(userId: string) {
+  const rollout = process.env.BROWSER_PANEL_ROLLOUT;
+  if (process.env.BROWSER_BRIDGE_ENABLED !== "true" || rollout === "off")
+    return false;
+  if (isPersonalMode()) return userId === PERSONAL_USER_ID;
+  return (
+    rollout === "public" ||
+    (rollout === "allowlist" &&
+      process.env.BROWSER_PANEL_USER_IDS?.split(",").some(
+        (id) => id.trim() === userId,
+      ) === true)
+  );
+}
+
 export function browserEnabled() {
   return isPersonalMode() && process.env.BROWSER_BRIDGE_ENABLED === "true";
 }
@@ -27,7 +41,7 @@ export async function browserMutation(
   args: Record<string, unknown>,
 ) {
   const serviceKey = process.env.CONVEX_SERVICE_ROLE_KEY;
-  if (!serviceKey || !browserEnabled())
+  if (!serviceKey || process.env.BROWSER_BRIDGE_ENABLED !== "true")
     throw new Error("Browser connection unavailable");
   return getConvexClient().mutation(
     makeFunctionReference<"mutation">(`browserBridge:${operation}`),
@@ -39,7 +53,7 @@ export async function browserQuery(
   args: Record<string, unknown>,
 ) {
   const serviceKey = process.env.CONVEX_SERVICE_ROLE_KEY;
-  if (!serviceKey || !browserEnabled())
+  if (!serviceKey || process.env.BROWSER_BRIDGE_ENABLED !== "true")
     throw new Error("Browser connection unavailable");
   return getConvexClient().query(
     makeFunctionReference<"query">(`browserBridge:${operation}`),
@@ -47,6 +61,14 @@ export async function browserQuery(
   );
 }
 export async function requireBrowserOwner(request: NextRequest) {
+  if (!isPersonalMode()) {
+    if (request.method !== "GET" && !sameOrigin(request))
+      throw Error("Unauthorized");
+    const { getUserID } = await import("@/lib/auth/get-user-id");
+    const userId = await getUserID(request);
+    if (!panelAllowed(userId)) throw Error("Browser unavailable");
+    return userId;
+  }
   if (!browserEnabled()) throw new Error("Browser connection unavailable");
   const token = request.cookies.get(PERSONAL_COOKIE_NAME)?.value;
   if (!token || (request.method !== "GET" && !sameOrigin(request)))

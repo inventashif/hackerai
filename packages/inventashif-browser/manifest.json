@@ -1,0 +1,39 @@
+{
+  "manifest_version": 3,
+  "name": "Inventashif Browser",
+  "version": "3.0.0",
+  "description": "Work with selected text and local documents alongside one signed-in Inventashif chat.",
+  "minimum_chrome_version": "116",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA67PaxXy+MwLTVq2cXXjkGiiSLs+XqpHT2fqGb8L7jcg6dIv3HTBz3UZrVojE5FJ0CfUlZn++WbSvnZQecFtLNgCxUDMnBzJHQyF3BZd63/SHvvbxrIPeY0BcyHgGcRJgkNpiu5AV2rgCacByDUUKRoR2D9Hqbm1oNTx5d+LoN29h6Esu2nIQGQJkP0ZIPeJoh+D54/vOwoeJ9gLZbVOsFXCKrwxk3Hq+vTK1mJPYEokIyZ3GpC5A3WfYh5z0ncSZKg7v/13tz1BIqC5ccSKiUOaxU6K1tYs6UPFXKsaDxnYGb8k798rDruTkWTQUT787HsJfr3hCBWp4SDwtLcL2PQIDAQAB",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "sidePanel",
+    "storage",
+    "contextMenus"
+  ],
+  "host_permissions": ["https://app.inventashif.tech/*"],
+  "externally_connectable": {
+    "matches": ["https://app.inventashif.tech/*"]
+  },
+  "action": {
+    "default_title": "Open Inventashif Browser"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "64": "icons/icon64.png",
+    "128": "icons/icon128.png"
+  },
+  "side_panel": {
+    "default_path": "panel.html"
+  },
+  "background": {
+    "service_worker": "worker.js",
+    "type": "module"
+  },
+  "devtools_page": "devtools.html",
+  "content_security_policy": {
+    "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; connect-src 'self' https://app.inventashif.tech; base-uri 'none'; frame-src 'none'"
+  }
+}

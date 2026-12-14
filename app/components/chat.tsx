@@ -1,6 +1,10 @@
 "use client";
 
 import { useChat, type UseChatHelpers } from "@ai-sdk/react";
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
+import { useBrowserPanel } from "../hooks/useBrowserPanel";
+import { BrowserComposer } from "./BrowserComposer";
+import { BrowserControl } from "./BrowserControl";
 import { DefaultChatTransport } from "ai";
 import dynamic from "next/dynamic";
 import {
@@ -729,6 +733,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
   const isChatMountedRef = useRef(false);
   const browserStreamFinishedRef = useRef(false);
   const activeChatIdRef = useRef(chatId);
+  const browserRequest = useRef<string | null>(null);
   const streamChatIdRef = useRef(chatId);
   const agentLongPartialSaveKeysRef = useRef<Set<string>>(new Set());
   const agentLongRunCorrelationRef = useRef<{
@@ -757,6 +762,11 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     new DefaultChatTransport({
       api: "/api/chat",
       fetch: async (input, init) => {
+        if (
+          init?.method === "POST" &&
+          browserRequest.current === activeChatIdRef.current
+        )
+          return fetchWithErrorHandlers(input, init);
         const mode = chatModeRef.current;
         const isTauri = isTauriEnvironment();
         if (isLegacyDesktopAgentClient({ mode, isTauri })) {
@@ -817,6 +827,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
         return { api: `${api}/${id}/stream` };
       },
       prepareSendMessagesRequest: ({ id, messages, body }) => {
+        browserRequest.current = body?.browserGrant ? id : null;
         const {
           messages: normalizedMessages,
           lastMessage,
@@ -853,7 +864,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
             chatId: id,
             messages: messagesWithoutUrls,
             ...body,
-            ...(activeProjectIdRef.current
+            ...(activeProjectIdRef.current && !body?.browserGrant
               ? { projectId: activeProjectIdRef.current }
               : {}),
           },
@@ -1033,7 +1044,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
           isExistingChat: isExistingChatRef.current,
         })
       ) {
-        removeDraft("new");
+        if (browserRequest.current !== chatId) removeDraft("new");
         setIsExistingChat(true);
       }
     },
@@ -1125,6 +1136,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
   stopRef.current = stop;
   const shouldUseAgentLongForCurrentChat =
     shouldUseAgentLong &&
+    browserRequest.current !== chatId &&
     (!isExistingChat ||
       (!!chatDataForCurrentChat &&
         (!!chatDataForCurrentChat.active_trigger_run_id ||
@@ -1569,7 +1581,9 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
       return;
     }
 
-    if (storedSandboxType === "e2b") {
+    if (storedSandboxType === "browser") {
+      hasInitializedSandboxRef.current = true;
+    } else if (storedSandboxType === "e2b") {
       setSandboxPreference("e2b");
       hasInitializedSandboxRef.current = true;
     } else if (storedSandboxType === "tauri") {
@@ -1895,6 +1909,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     isSendingNowRef,
     hasManuallyStoppedRef,
     activeTriggerRunRef,
+    browserRequest,
     resumeActiveRun: resumeStream,
     onStopCallback: () => {
       dispatchStreaming({ type: "RESET_ON_FINISH" });
@@ -1966,6 +1981,41 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     !canResolveApprovalPresentation;
   const showBottomChatInput =
     (hasMessages || isExistingChat || isMobile) && !isChatNotFound;
+  const { user: panelUser } = useAuth();
+  const panel = useBrowserPanel({
+    chatId,
+    userId: panelUser?.id,
+    title: chatTitle,
+    model: requestSelectedModel,
+    status,
+    messages,
+    blocked: !!(
+      activeProjectId ||
+      storedAgentApprovalRequest ||
+      activeTriggerRunId ||
+      isInitialExistingChatLoad ||
+      isChatNotFound ||
+      messageQueue.length ||
+      (chatDataForCurrentChat?.active_stream_id && status === "ready")
+    ),
+    send: async (text, browserGrant) => {
+      if (!isExistingChat) window.history.replaceState({}, "", "/c/" + chatId);
+      await sendMessage(
+        { text, metadata: { createdAt: Date.now() } },
+        {
+          body: {
+            mode: subscription === "free" ? "ask" : "agent",
+            selectedModel: requestSelectedModel,
+            browserGrant,
+          },
+        },
+      );
+    },
+    stop: handleStop,
+  });
+  const browserComposer = panel.connected ? (
+    <BrowserComposer key={chatId} panel={panel} stop={handleStop} />
+  ) : null;
   const [composerOverlayHeight, setComposerOverlayHeight] = useState(0);
   const agentRunSpendCapWarning =
     rateLimitWarning?.warningType === "agent-run-spend-cap"
@@ -1995,6 +2045,9 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
         agentPermissionMode={agentPermissionMode}
         selectedModel={requestSelectedModel}
         terminalCheckpoint={
+          !panel.connected &&
+          browserRequest.current !== chatId &&
+          storedSandboxType !== "browser" &&
           paginatedMessageResults?.[0]?.role === "assistant" &&
           paginatedMessageResults[0].finish_reason
             ? {
@@ -2031,6 +2084,25 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
           <div className="flex min-h-0 flex-col flex-1 min-w-0">
             {/* Unified Header */}
             <ChatHeader
+              browserControl={
+                panelUser &&
+                !isMobile && (
+                  <BrowserControl
+                    email={panelUser.email}
+                    panel={panel}
+                    disabled={
+                      !!(
+                        activeProjectId ||
+                        isInitialExistingChatLoad ||
+                        storedAgentApprovalRequest ||
+                        activeTriggerRunId ||
+                        isChatNotFound ||
+                        messageQueue.length
+                      )
+                    }
+                  />
+                )
+              }
               hasMessages={hasMessages}
               hasActiveChat={isExistingChat}
               chatTitle={chatTitle}
@@ -2105,32 +2177,46 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                   <div className="flex-1 flex flex-col items-center justify-center px-4 min-h-0">
                     <div className="w-full max-w-full sm:max-w-[768px] sm:min-w-[390px] flex flex-col items-center">
                       <div className="text-center">
-                        <HackingSuggestions />
+                        {panel.connected ? (
+                          <div className="mb-6 space-y-2">
+                            <h1 className="text-2xl font-semibold tracking-tight">
+                              Ask about your browser
+                            </h1>
+                            <p className="text-sm text-muted-foreground">
+                              Select text on another tab and open Inventashif in
+                              Chrome to attach it.
+                            </p>
+                          </div>
+                        ) : (
+                          <HackingSuggestions />
+                        )}
                       </div>
 
                       {/* Centered input (desktop only) */}
                       {!isMobile && (
                         <div className="w-full">
-                          <ChatInput
-                            onSubmit={handleSubmit}
-                            onStop={handleStop}
-                            onReconnect={resumeStream}
-                            onSendNow={handleSendNow}
-                            status={status}
-                            isCentered={true}
-                            hasMessages={hasMessages}
-                            isAtBottom={isAtBottom}
-                            onScrollToBottom={handleScrollToBottom}
-                            isNewChat={!isExistingChat}
-                            chatId={chatId}
-                            rateLimitWarning={
-                              rateLimitWarning ? rateLimitWarning : undefined
-                            }
-                            onDismissRateLimitWarning={
-                              handleDismissRateLimitWarning
-                            }
-                            storedApprovalRequest={storedAgentApprovalRequest}
-                          />
+                          {browserComposer ?? (
+                            <ChatInput
+                              onSubmit={handleSubmit}
+                              onStop={handleStop}
+                              onReconnect={resumeStream}
+                              onSendNow={handleSendNow}
+                              status={status}
+                              isCentered={true}
+                              hasMessages={hasMessages}
+                              isAtBottom={isAtBottom}
+                              onScrollToBottom={handleScrollToBottom}
+                              isNewChat={!isExistingChat}
+                              chatId={chatId}
+                              rateLimitWarning={
+                                rateLimitWarning ? rateLimitWarning : undefined
+                              }
+                              onDismissRateLimitWarning={
+                                handleDismissRateLimitWarning
+                              }
+                              storedApprovalRequest={storedAgentApprovalRequest}
+                            />
+                          )}
                         </div>
                       )}
                     </div>
@@ -2149,24 +2235,26 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                   active={showChatLayout}
                   onHeightChange={setComposerOverlayHeight}
                 >
-                  <ChatInput
-                    onSubmit={handleSubmit}
-                    onStop={handleStop}
-                    onReconnect={resumeStream}
-                    onSendNow={handleSendNow}
-                    status={status}
-                    hasMessages={hasMessages}
-                    isAtBottom={isAtBottom}
-                    onScrollToBottom={handleScrollToBottom}
-                    isNewChat={!isExistingChat}
-                    chatId={chatId}
-                    isResolvingInitialState={isApprovalPresentationLoading}
-                    rateLimitWarning={
-                      rateLimitWarning ? rateLimitWarning : undefined
-                    }
-                    onDismissRateLimitWarning={handleDismissRateLimitWarning}
-                    storedApprovalRequest={storedAgentApprovalRequest}
-                  />
+                  {browserComposer ?? (
+                    <ChatInput
+                      onSubmit={handleSubmit}
+                      onStop={handleStop}
+                      onReconnect={resumeStream}
+                      onSendNow={handleSendNow}
+                      status={status}
+                      hasMessages={hasMessages}
+                      isAtBottom={isAtBottom}
+                      onScrollToBottom={handleScrollToBottom}
+                      isNewChat={!isExistingChat}
+                      chatId={chatId}
+                      isResolvingInitialState={isApprovalPresentationLoading}
+                      rateLimitWarning={
+                        rateLimitWarning ? rateLimitWarning : undefined
+                      }
+                      onDismissRateLimitWarning={handleDismissRateLimitWarning}
+                      storedApprovalRequest={storedAgentApprovalRequest}
+                    />
+                  )}
                 </ComposerOverlay>
               ) : null}
             </div>

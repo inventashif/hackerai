@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Inventashif Browser</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script src="panel.js" type="module"></script>
+  </head>
+  <body>
+    <header>
+      <img alt="" src="mark.svg" width="31" height="31" />
+      <div>
+        <strong>Inventashif</strong><small id="connection">Connecting…</small>
+      </div>
+      <a
+        class="icon"
+        href="https://app.inventashif.tech/browser"
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Connected browsers"
+        title="Connected browsers"
+        ><svg width="19" height="19" viewBox="0 0 24 24">
+          <rect x="3" y="4" width="18" height="13" rx="2" />
+          <path d="M12 17v4M7 21h10" /></svg
+      ></a>
+      <button
+        type="button"
+        class="icon"
+        id="settings"
+        aria-label="Browser settings"
+        aria-controls="options"
+        aria-expanded="false"
+      >
+        <svg width="19" height="19" viewBox="0 0 24 24">
+          <path d="M4 7h9m4 0h3M4 17h3m4 0h9" />
+          <circle cx="15" cy="7" r="2.5" />
+          <circle cx="9" cy="17" r="2.5" />
+        </svg>
+      </button>
+    </header>
+    <main>
+      <section hidden id="options">
+        <h2>Browser settings</h2>
+        <label
+          >Sharing
+          <select id="mode">
+            <option value="ask">Ask for approval</option>
+            <option value="auto">Approve for me</option>
+            <option value="task">Full access · attached excerpts</option>
+          </select>
+        </label>
+        <label
+          >Privacy
+          <select id="privacy">
+            <option value="private">Private</option>
+            <option value="local">Local only</option>
+            <option value="standard">Standard</option>
+          </select>
+        </label>
+        <p id="policy"></p>
+        <p>
+          Only attached excerpts can accompany a question. The chat stores
+          shared content and sends it to the selected model. Review for personal
+          details.
+        </p>
+        <div class="row">
+          <button id="disconnect" disabled>Disconnect chat</button
+          ><button id="forget">Forget device</button>
+        </div>
+        <p>
+          For immediate account revocation, remove this device in
+          <a
+            href="https://app.inventashif.tech/browser"
+            target="_blank"
+            rel="noopener noreferrer"
+            >Connected browsers</a
+          >.
+        </p>
+      </section>
+      <section id="welcome">
+        <div class="eyebrow">Browser workspace</div>
+        <h1>Bring a page into chat</h1>
+        <p>
+          Open a signed-in Inventashif chat and choose
+          <b>Browser → Connect this chat</b>. Keep that tab open.
+        </p>
+        <a
+          class="primary"
+          href="https://app.inventashif.tech/"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Open Inventashif ↗</a
+        >
+      </section>
+      <section id="chat" hidden>
+        <div class="row">
+          <h2 id="title">Current chat</h2>
+          <button id="export">Save .md</button>
+        </div>
+        <div id="messages" aria-label="Recent messages"></div>
+      </section>
+      <section id="local">
+        <div class="row">
+          <h2>Local workspace</h2>
+          <button class="flat" id="clear">Clear</button>
+        </div>
+        <div class="tools">
+          <button id="selection">Selected text</button>
+          <button id="read">Page text</button>
+          <button id="structure">Page structure</button>
+          <button id="screen">Screen OCR</button>
+          <button id="file">Open file</button>
+          <button id="find">Find on page</button>
+        </div>
+        <input
+          type="file"
+          id="upload"
+          hidden
+          accept=".pdf,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp"
+        />
+        <p>
+          Click the extension icon on a tab to grant access. Text extraction and
+          English OCR run here on your device.
+        </p>
+        <div id="clips"></div>
+      </section>
+    </main>
+    <footer>
+      <div id="status" role="status"></div>
+      <button id="retry" hidden>Reconnect this panel</button>
+      <form id="composer">
+        <textarea
+          id="input"
+          rows="2"
+          placeholder="Ask about your excerpts…"
+          aria-label="Message"
+          maxlength="12000"
+        ></textarea>
+        <div class="row">
+          <button type="button" id="modeLabel" class="flat">Ask</button
+          ><span id="model"></span>
+          <button class="primary" id="send" disabled>Send</button
+          ><button type="button" id="stop" hidden>Stop</button>
+        </div>
+      </form>
+    </footer>
+    <dialog id="review">
+      <h2>Review before sharing</h2>
+      <p>
+        This message will be saved in chat and shared with the selected model.
+      </p>
+      <textarea
+        id="outgoing"
+        readonly
+        rows="12"
+        aria-label="Message to share"
+        maxlength="32000"
+      ></textarea>
+      <div class="row">
+        <button id="cancel">Cancel</button
+        ><button class="primary" id="confirm">Send to chat</button>
+      </div>
+    </dialog>
+  </body>
+</html>

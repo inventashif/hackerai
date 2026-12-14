@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inventashif performance</title>
+    <link rel="stylesheet" href="panel.css" />
+    <script src="performance.js" defer></script>
+  </head>
+  <body>
+    <main>
+      <section>
+        <h1>Page performance</h1>
+        <p>
+          Local totals for this inspected tab. Start recording, then use the
+          page. Switching pages or hiding this panel stops recording. No
+          addresses, request bodies or headers are saved.
+        </p>
+        <button id="record" class="primary">Start recording</button>
+        <button id="reset">Clear</button>
+        <button id="save" disabled>Save summary</button>
+      </section>
+      <section>
+        <h2 id="state" role="status">Ready</h2>
+        <pre id="metrics"></pre>
+      </section>
+    </main>
+  </body>
+</html>

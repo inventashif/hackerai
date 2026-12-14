@@ -4,6 +4,7 @@
   "private": true,
   "packageManager": "pnpm@10.33.2",
   "scripts": {
+    "browser:build": "node scripts/build-inventashif-browser.mjs",
     "check:local-dependencies": "node scripts/verify-local-dependencies.mjs",
     "predev": "pnpm run check:local-dependencies",
     "dev": "concurrently \"next dev --turbopack\" \"npx convex dev\"",

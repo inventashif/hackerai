@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { PanelsTopLeft, Download } from "lucide-react";
 
 type Device = {
   id: string;
@@ -12,6 +13,8 @@ type Device = {
 };
 export default function BrowserConnections() {
   const [devices, setDevices] = useState<Device[]>([]);
+  const [panel, setPanel] = useState(false);
+  const [legacy, setLegacy] = useState(false);
   const [name, setName] = useState("My Chrome");
   const [code, setCode] = useState("");
   const [pairId, setPairId] = useState("");
@@ -22,6 +25,8 @@ export default function BrowserConnections() {
     const data = await response.json();
     if (!response.ok) throw new Error(data.error);
     setDevices(data.devices);
+    setPanel(data.panel === true);
+    setLegacy(data.legacy === true);
     if (pairId && data.pendingPairId !== pairId) {
       setPairId("");
       setCode("");
@@ -77,91 +82,146 @@ export default function BrowserConnections() {
       <Link href="/" className="underline">
         ← Back to chat
       </Link>
-      <h1 className="text-2xl font-semibold">Connect your browser</h1>
-      <p>
-        Share a reviewed page excerpt directly with your Agent. OpenCode is not
-        required. Version 2.3.1 listens in the background while Chrome is
-        running.
-      </p>
-      <ol className="list-decimal space-y-2 pl-6">
-        <li>
+      <h1 className="flex items-center gap-3 text-2xl font-semibold">
+        <PanelsTopLeft aria-hidden />
+        Inventashif Browser
+      </h1>
+      {panel && (
+        <section className="space-y-4 rounded-2xl border p-5">
+          <h2 className="text-lg font-medium">
+            One chat in Chrome and Inventashif
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Collect excerpts, read files and extract image text in a side panel.
+            Send questions to your selected model without starting IVT Sandbox.
+          </p>
           <a
-            className="underline"
-            href="/inventashif-security-chrome.zip"
+            href="/inventashif-browser.zip"
             download
+            className="inline-flex items-center gap-2 rounded-lg bg-foreground px-4 py-2 text-sm font-medium text-background"
           >
-            Download the Chrome extension
+            <Download size={16} aria-hidden /> Download for Chrome · 3.0.0
           </a>
-          . Extract it and use Chrome’s Load unpacked option. To update an
-          existing installation, replace the files in the same folder and click
-          Reload in chrome://extensions.
-        </li>
-        <li>Name your browser below and generate a pairing code.</li>
-        <li>
-          Enter the six digits in the extension and click Pair. Pairing is saved
-          on this Chrome profile.
-        </li>
-        <li>
-          In Agent chat, ask it to review text from your paired Chrome browser.
-        </li>
-        <li>
-          On the page to share, open the popup when its badge says READ. Preview
-          and edit the text before sharing.
-        </li>
-        <li>
-          To open a link, ask in Agent chat and review the destination when the
-          popup badge says LINK. Click Open this link or Decline. The popup also
-          has an optional setting to open the YouTube homepage without asking
-          each time.
-        </li>
-      </ol>
-      <label className="block">
-        Browser name
-        <input
-          value={name}
-          maxLength={80}
-          onChange={(e) => setName(e.target.value)}
-          className="mt-2 block w-full rounded border p-2"
-        />
-      </label>
-      <button
-        disabled={busy || !name.trim()}
-        onClick={() => update({ action: "pair", name })}
-        className="rounded bg-emerald-700 px-4 py-2 text-white disabled:opacity-50"
-      >
-        Generate pairing code
-      </button>
-      {code && (
-        <label className="block">
-          One-use pairing code
-          <input
-            aria-label="Pairing code"
-            type="text"
-            readOnly
-            value={code}
-            autoComplete="off"
-            className="mt-2 w-full rounded border p-2 font-mono text-sm"
-          />
-          <button
-            className="mt-2 underline"
-            onClick={() => {
-              navigator.clipboard.writeText(code).then(
-                () =>
-                  setStatus(
-                    "Pairing code copied. Paste it into the extension.",
-                  ),
-                () =>
-                  setStatus(
-                    "Could not copy the code. Check your browser’s clipboard permissions.",
-                  ),
-              );
-            }}
-          >
-            Copy pairing code
-          </button>
-        </label>
+          <ol className="ml-5 list-decimal space-y-2 text-sm">
+            <li>
+              Extract the ZIP into a permanent folder. Open{" "}
+              <code>chrome://extensions</code>, enable Developer mode, then
+              choose Load unpacked and select that folder.
+            </li>
+            <li>
+              Pin Inventashif Browser. In a{" "}
+              <Link href="/" className="underline">
+                web chat
+              </Link>
+              , select Browser → Connect this chat. Keep the chat open.
+            </li>
+            <li>
+              On an HTTPS page, click the Inventashif icon to open the panel.
+              Choose Selected text or Page text, edit the preview, then ask a
+              question.
+            </li>
+          </ol>
+          <p className="text-sm text-muted-foreground">
+            The panel mirrors recent chat text. Shared excerpts become part of
+            your chat and may reach your model provider. Local only disables
+            sending. Disconnecting clears panel excerpts.
+          </p>
+        </section>
       )}
-      <p role="status">{status}</p>
+      {legacy && (
+        <details open={!panel} className="space-y-4 rounded-2xl border p-5">
+          <summary className="cursor-pointer font-medium">
+            Legacy Browser Bridge · 2.3.1
+          </summary>
+          <p>
+            Share a reviewed page excerpt directly with your Agent. OpenCode is
+            not required. Version 2.3.1 listens in the background while Chrome
+            is running.
+          </p>
+          <ol className="list-decimal space-y-2 pl-6">
+            <li>
+              <a
+                className="underline"
+                href="/inventashif-security-chrome.zip"
+                download
+              >
+                Download the Chrome extension
+              </a>
+              . Extract it and use Chrome’s Load unpacked option. To update an
+              existing installation, replace the files in the same folder and
+              click Reload in chrome://extensions.
+            </li>
+            <li>Name your browser below and generate a pairing code.</li>
+            <li>
+              Enter the six digits in the extension and click Pair. Pairing is
+              saved on this Chrome profile.
+            </li>
+            <li>
+              In Agent chat, ask it to review text from your paired Chrome
+              browser.
+            </li>
+            <li>
+              On the page to share, open the popup when its badge says READ.
+              Preview and edit the text before sharing.
+            </li>
+            <li>
+              To open a link, ask in Agent chat and review the destination when
+              the popup badge says LINK. Click Open this link or Decline. The
+              popup also has an optional setting to open the YouTube homepage
+              without asking each time.
+            </li>
+          </ol>
+          <label className="block">
+            Browser name
+            <input
+              value={name}
+              maxLength={80}
+              onChange={(e) => setName(e.target.value)}
+              className="mt-2 block w-full rounded border p-2"
+            />
+          </label>
+          <button
+            disabled={busy || !name.trim()}
+            onClick={() => update({ action: "pair", name })}
+            className="rounded bg-emerald-700 px-4 py-2 text-white disabled:opacity-50"
+          >
+            Generate pairing code
+          </button>
+          {code && (
+            <label className="block">
+              One-use pairing code
+              <input
+                aria-label="Pairing code"
+                type="text"
+                readOnly
+                value={code}
+                autoComplete="off"
+                className="mt-2 w-full rounded border p-2 font-mono text-sm"
+              />
+              <button
+                className="mt-2 underline"
+                onClick={() => {
+                  navigator.clipboard.writeText(code).then(
+                    () =>
+                      setStatus(
+                        "Pairing code copied. Paste it into the extension.",
+                      ),
+                    () =>
+                      setStatus(
+                        "Could not copy the code. Check your browser’s clipboard permissions.",
+                      ),
+                  );
+                }}
+              >
+                Copy pairing code
+              </button>
+            </label>
+          )}
+        </details>
+      )}
+      <p role="status" className="text-sm text-muted-foreground">
+        {status}
+      </p>
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">Paired browsers</h2>
         <button
@@ -182,9 +242,11 @@ export default function BrowserConnections() {
           <h3 className="font-semibold">{device.name}</h3>
           <p>
             Paired ·{" "}
-            {device.online
-              ? "Connected (recent heartbeat)"
-              : "Not currently listening"}{" "}
+            {device.name === "Inventashif Browser · Chrome"
+              ? "Side panel"
+              : device.online
+                ? "Connected (recent heartbeat)"
+                : "Not currently listening"}{" "}
             · Expires {new Date(device.expiresAt).toLocaleDateString()}
           </p>
           <button
@@ -204,9 +266,8 @@ export default function BrowserConnections() {
         </article>
       ))}
       <p className="text-sm">
-        Credentials expire after 30 days. Use Pause listening to pause
-        background requests. Revoking a browser does not remove excerpts already
-        shared in a conversation.
+        Pairings expire after 30 days. Revoking a browser does not remove
+        excerpts already shared in a conversation.
       </p>
     </main>
   );
