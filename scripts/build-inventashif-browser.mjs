@@ -36,6 +36,7 @@ for (const name of [
   "panel.html",
   "panel.css",
   "panel.js",
+  "commands.js",
   "local.js",
   "worker.js",
   "devtools.html",

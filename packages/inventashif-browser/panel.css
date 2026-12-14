@@ -272,6 +272,14 @@ dialog {
 dialog::backdrop {
   background: #0008;
 }
+#address {
+  overflow-wrap: anywhere;
+  max-height: 30vh;
+  overflow: auto;
+  padding: 10px;
+  background: var(--hover);
+  border-radius: 10px;
+}
 dialog textarea {
   margin-bottom: 12px;
 }

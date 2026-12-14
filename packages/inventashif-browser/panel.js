@@ -1,3 +1,4 @@
+import { browserCommand, addressHint, connectionSummary } from "./commands.js";
 import { fromPage, fileText, minimize, screenText, LIMIT } from "./local.js";
 const $ = (id) => document.getElementById(id);
 const status = (text) => {
@@ -11,6 +12,9 @@ let chat,
   version = 0;
 const clips = new Map();
 let processing = false;
+let checking = false;
+let lastCheck = false;
+let expires = 0;
 const local = () => $("privacy").value === "local";
 const busy = () => ["submitted", "streaming"].includes(snapshot?.status);
 const attached = () =>
@@ -49,10 +53,13 @@ function clearClips() {
   clips.clear();
   $("clips").replaceChildren();
   $("review").close();
+  $("openSite").close();
   $("outgoing").value = "";
   controls();
 }
 function reset(reason) {
+  checking = lastCheck = false;
+  expires = 0;
   clearTimeout(lease);
   $("permission").close();
   if (chat) {
@@ -136,7 +143,14 @@ function openLink() {
       if (chat && chat !== msg.chatId) reset("Chat changed.");
       if (!chat) $("mode").value = "ask";
       $("policy").textContent = policy();
+      expires = msg.expires;
+      if (!Number.isFinite(expires) || expires <= Date.now())
+        return reset("Connection expired.");
       chat = msg.chatId;
+      if (checking) {
+        checking = false;
+        status(connectionSummary);
+      }
       clearTimeout(lease);
       lease = setTimeout(
         () => reset("Connection expired."),
@@ -369,8 +383,44 @@ function send(text) {
   status("Confirming delivery…");
   port.postMessage({ type: "submit", chatId: chat, id, text });
 }
+$("cancelSite").onclick = () => $("openSite").close();
+$("destination").onclick = (event) => {
+  if (!chat || local() || expires <= Date.now()) {
+    event.preventDefault();
+    return reset("Reconnect this chat to open a link.");
+  }
+  $("input").value = "";
+  $("openSite").close();
+  controls();
+};
+$("openSite").onclose = () => {
+  $("destination").removeAttribute("href");
+  $("address").textContent = "";
+  $("input").focus();
+};
 $("composer").onsubmit = (event) => {
   event.preventDefault();
+  if (!chat || local() || $("send").disabled || busy()) return;
+  if (expires <= Date.now()) return reset("Connection expired.");
+  const command = browserCommand($("input").value, lastCheck);
+  lastCheck = command?.kind === "status";
+  if (lastCheck) {
+    if (checking) return;
+    checking = true;
+    status("Checking Chrome…");
+    port.postMessage({ type: "check", chatId: chat });
+    $("input").value = "";
+    controls();
+    return;
+  }
+  checking = false;
+  if (command?.kind === "open") {
+    if (!command.url) return status(addressHint);
+    $("address").textContent = command.url;
+    $("destination").href = command.url;
+    $("openSite").showModal();
+    return;
+  }
   const question = minimize($("input").value.trim(), $("privacy").value);
   if (!question || pending || busy() || local()) return;
   const snippets = attached();

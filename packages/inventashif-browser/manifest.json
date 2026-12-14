@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Inventashif Browser",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "description": "Work with selected text and local documents alongside one signed-in Inventashif chat.",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA67PaxXy+MwLTVq2cXXjkGiiSLs+XqpHT2fqGb8L7jcg6dIv3HTBz3UZrVojE5FJ0CfUlZn++WbSvnZQecFtLNgCxUDMnBzJHQyF3BZd63/SHvvbxrIPeY0BcyHgGcRJgkNpiu5AV2rgCacByDUUKRoR2D9Hqbm1oNTx5d+LoN29h6Esu2nIQGQJkP0ZIPeJoh+D54/vOwoeJ9gLZbVOsFXCKrwxk3Hq+vTK1mJPYEokIyZ3GpC5A3WfYh5z0ncSZKg7v/13tz1BIqC5ccSKiUOaxU6K1tYs6UPFXKsaDxnYGb8k798rDruTkWTQUT787HsJfr3hCBWp4SDwtLcL2PQIDAQAB",

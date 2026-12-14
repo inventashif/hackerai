@@ -35,6 +35,7 @@ try {
         },
       },
       postMessage(message) {
+        if (message.type === "check") window.checked = message.chatId;
         if (message.type === "submit") window.outbox.push(message);
       },
     };
@@ -64,6 +65,34 @@ try {
       });
     }, chatId);
   await connect("one");
+  await page.fill("#input", "hi do you have access to browser");
+  await page.click("#send");
+  assert.equal(await page.evaluate(() => window.checked), "one");
+  assert.match(await page.textContent("#status"), /Checking Chrome/);
+  await connect("one");
+  assert.match(await page.textContent("#status"), /Chrome verified this chat/);
+  await page.fill("#input", "open example.org in my browser");
+  await page.click("#send");
+  assert.equal(await page.textContent("#address"), "https://example.org/");
+  assert.equal(
+    await page.getAttribute("#destination", "href"),
+    "https://example.org/",
+  );
+  assert.equal(
+    await page.getAttribute("#destination", "rel"),
+    "noopener noreferrer",
+  );
+  assert.equal(page.context().pages().length, 1);
+  await page.click("#cancelSite");
+  assert.equal(
+    await page.inputValue("#input"),
+    "open example.org in my browser",
+  );
+  await page.fill("#input", "open javascript:alert(1)");
+  await page.click("#send");
+  assert(await page.locator("#openSite").isHidden());
+  assert.match(await page.textContent("#status"), /HTTPS website/);
+  assert.equal(await page.evaluate(() => window.outbox.length), 0);
   await page.fill("#input", "Summarize");
   await page.click("#send");
   assert(await page.locator("#review").isVisible());
@@ -96,6 +125,13 @@ try {
   await page.check("#profileCheck");
   await page.click("#allow");
   assert.equal(await mode.inputValue(), "task");
+  await page.fill("#input", "open example.org");
+  await page.click("#send");
+  assert(await page.locator("#openSite").isVisible());
+  assert.equal(await page.evaluate(() => window.outbox.length), 0);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.inputValue("#clips textarea"), "Review sample");
+  await page.fill("#input", "Summarize");
   await page.click("#send");
   const sent = await page.evaluate(() => window.outbox);
   assert.equal(sent.length, 1);

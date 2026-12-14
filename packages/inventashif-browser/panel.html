@@ -143,7 +143,7 @@
         <textarea
           id="input"
           rows="2"
-          placeholder="Ask about your excerpts…"
+          placeholder="Ask about excerpts or type “open example.org”…"
           aria-label="Message"
           maxlength="12000"
         ></textarea>
@@ -178,6 +178,21 @@
       <div class="row">
         <button id="deny" autofocus>Cancel</button>
         <button class="primary" id="allow" disabled>Allow for this chat</button>
+      </div>
+    </dialog>
+    <dialog id="openSite" aria-labelledby="openTitle">
+      <h2 id="openTitle">Open this website?</h2>
+      <p id="address" dir="ltr"></p>
+      <p>Opening the site won’t share its contents with the chat.</p>
+      <div class="row">
+        <button id="cancelSite" autofocus>Cancel</button>
+        <a
+          id="destination"
+          class="primary"
+          target="_blank"
+          rel="noopener noreferrer"
+          >Open in new tab</a
+        >
       </div>
     </dialog>
     <dialog id="review">

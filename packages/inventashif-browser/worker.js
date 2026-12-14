@@ -211,7 +211,10 @@ chrome.runtime.onConnect.addListener((port) => {
     }
     if (!connected(link) || msg.chatId !== link.chatId) return;
     if (msg.type === "disconnect") return close(link, "Disconnected.");
-    if (msg.type === "refresh" && link.until - Date.now() < 30000)
+    if (
+      msg.type === "check" ||
+      (msg.type === "refresh" && link.until - Date.now() < 30000)
+    )
       return void requestTicket(link).catch(() =>
         close(link, "Reconnect in chat."),
       );

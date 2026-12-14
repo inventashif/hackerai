@@ -40,7 +40,7 @@ export function BrowserControl({
         >
           <PanelsTopLeft size={16} aria-hidden />
           {panel.connected ? (
-            <span className="text-[var(--link-color)]">Browser connected</span>
+            <span className="text-[var(--link-color)]">Chrome paired</span>
           ) : (
             "Browser"
           )}
@@ -65,7 +65,7 @@ export function BrowserControl({
         </p>
         <p className="text-sm text-muted-foreground">
           {panel.connected
-            ? "Open the Inventashif icon in Chrome. Keep this chat open while using the panel."
+            ? "Keep this chat open. Use the Chrome panel to share excerpts or type “open example.org” here to review a link."
             : disabled
               ? "Finish your current task or open a chat outside a project to connect."
               : "Pair this Chrome profile and share recent messages from this chat with the side panel. Browser replies use your selected model without a sandbox."}

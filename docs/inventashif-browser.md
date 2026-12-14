@@ -13,7 +13,13 @@ Count exposure only after the paired panel has connected to an actual chat. Prim
 3. Compare answers, model choice and cancellation from both surfaces. Interrupt the link while sending and ensure it never replays a message. Check that a browser turn cannot allocate a computer, including for free accounts and provider fallback.
 4. Inspect the packaged manifest, load it on clean Chrome, check narrow and regular panel widths, keyboard controls, reduced motion, OCR, and DevTools. The private unpacked extension ID is distinct from a future store ID. For store publication update the manifest public key and pinned ID together.
 
-## Chrome 3.1.0
+## Chrome 3.2.0
+
+The same owner, review date and internal cohort apply. A fresh connection check and reviewed links should let users verify the pairing without a model call. In the internal smoke test, count successful checks after pairing and verify that no chat request is made for a check, canceled link or opened link. Roll back if a link opens without confirmation, a stale connection reports success or a local command sends content. Use the existing rollout switch. No new analytics or flag.
+
+In the paired composer or panel, enter `browser status` to renew the connection. Enter `open example.org` to review an HTTPS destination. Only selecting **Open in new tab** opens the link. The model receives neither command and cannot see the resulting tab. Share content separately with **Page text** or **Selected text**. Browser replies can use the current conversation and excerpts. They skip saved notes, cross-chat memory and task resumption.
+
+## Sharing modes
 
 Use a separate test profile. Extract the archive from the signed-in browser page and load it in Chrome. When upgrading, replace the extracted files and reload the existing extension. The panel connects to the current web chat. It starts in Ask mode, even after an earlier session allowed reuse.
 

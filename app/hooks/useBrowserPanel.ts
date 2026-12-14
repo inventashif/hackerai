@@ -51,17 +51,31 @@ export function useBrowserPanel(options: Options) {
   const latest = useLatestRef(options);
   const { chatId, userId, model, title, status, messages, blocked } = options;
   const [phase, setPhase] = useState<"off" | "linking" | "ready">("off");
+  const [checking, setChecking] = useState(false);
   const [notice, setNotice] = useState("");
   const port = useRef<Port | null>(null);
   const proof = useRef({ grant: "", expires: 0 });
   const submitting = useRef(false);
   const busy = status === "submitted" || status === "streaming";
 
+  function checkConnection() {
+    if (checking) return;
+    if (!port.current || proof.current.expires <= Date.now())
+      return disconnect("Session expired. Reconnect this chat.");
+    try {
+      setChecking(true);
+      port.current.postMessage({ type: "refresh" });
+    } catch {
+      disconnect("Connection lost. Reconnect this chat.");
+    }
+  }
+
   function disconnect(reason = "") {
     const active = port.current;
     port.current = null;
     proof.current = { grant: "", expires: 0 };
     active?.disconnect();
+    setChecking(false);
     setNotice(reason);
     setPhase("off");
   }
@@ -192,7 +206,14 @@ export function useBrowserPanel(options: Options) {
           typeof msg.grant === "string" &&
           typeof msg.expires === "number"
         ) {
+          if (
+            !msg.grant ||
+            !Number.isFinite(msg.expires) ||
+            msg.expires <= Date.now()
+          )
+            return disconnect("Session expired. Reconnect this chat.");
           proof.current = { grant: msg.grant, expires: msg.expires };
+          setChecking(false);
           setPhase("ready");
         }
         if (
@@ -222,6 +243,8 @@ export function useBrowserPanel(options: Options) {
   return {
     connected: phase === "ready",
     linking: phase === "linking",
+    checkConnection,
+    checking,
     connect,
     disconnect,
     notice,

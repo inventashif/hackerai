@@ -149,7 +149,7 @@ export default function BrowserConnections() {
               download
               className="inline-flex items-center gap-2 rounded-full bg-action px-5 py-3 text-sm font-semibold text-on-action hover:opacity-90"
             >
-              <Download size={16} aria-hidden /> Download for Chrome · 3.1.0
+              <Download size={16} aria-hidden /> Download for Chrome · 3.2.0
             </a>
             <div className="rounded-2xl border bg-muted/60 p-4 text-sm">
               <strong className="text-xs tracking-wide">
@@ -172,6 +172,12 @@ export default function BrowserConnections() {
                   web chat
                 </Link>
                 , select Browser → Connect this chat. Keep the chat open.
+              </li>
+              <li>
+                Select Check connection to verify Chrome. Type{" "}
+                <code>open example.org</code> in either composer, then review
+                the address and select Open in new tab. Opening a site does not
+                share it with the model.
               </li>
               <li>
                 On an HTTPS page, click the Inventashif icon to open the panel.
