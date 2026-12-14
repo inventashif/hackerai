@@ -63,6 +63,26 @@ export function ChatLayout({ children }: { children: React.ReactNode }) {
     [handleOpenSettings],
   );
 
+  useEffect(() => {
+    if (process.env.NEXT_PUBLIC_CHATGPT_VM !== "true") return;
+    const openFromLink = () => {
+      if (window.location.hash === "#openai-accounts") {
+        handleOpenSettings("OpenAI Accounts");
+        window.history.replaceState(
+          window.history.state,
+          "",
+          window.location.pathname + window.location.search,
+        );
+      }
+    };
+    const frame = window.requestAnimationFrame(openFromLink);
+    window.addEventListener("hashchange", openFromLink);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      window.removeEventListener("hashchange", openFromLink);
+    };
+  }, [handleOpenSettings]);
+
   // Escape key handler and focus trap for mobile overlay
   useEffect(() => {
     if (!isMobile || !chatSidebarOpen) return;

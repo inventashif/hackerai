@@ -1,0 +1,23 @@
+[Unit]
+Description=Inventashif private ChatGPT accounts
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=inventashif-chatgpt
+StateDirectoryMode=0700
+Environment=INVENTASHIF_ORIGIN=https://app.inventashif.tech
+ExecStart=/usr/local/bin/node /opt/inventashif-chatgpt/vm.cjs
+Restart=on-failure
+RestartSec=5s
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+RestrictSUIDSGID=yes
+UMask=0077
+LimitCORE=0
+MemoryMax=384M
+
+[Install]
+WantedBy=multi-user.target

@@ -6,6 +6,7 @@ import {
   X,
   Shield,
   CircleUserRound,
+  UserRoundCheck,
   Database,
   Users,
   Infinity,
@@ -20,6 +21,7 @@ import { CustomizeHackerAIDialog } from "@/app/components/CustomizeHackerAIDialo
 import { SecurityTab } from "@/app/components/SecurityTab";
 import { PersonalizationTab } from "@/app/components/PersonalizationTab";
 import { CustomProviderTab } from "@/app/components/CustomProviderTab";
+import { OpenAIAccountsTab } from "@/app/components/OpenAIAccountsTab";
 import { AccountTab } from "@/app/components/AccountTab";
 import { DataControlsTab } from "@/app/components/DataControlsTab";
 import { TeamTab } from "@/app/components/TeamTab";
@@ -71,10 +73,23 @@ const SettingsDialog = ({
     return () => controller.abort();
   }, [open, subscription]);
 
+  const chatGPTEnabled =
+    process.env.NEXT_PUBLIC_PERSONAL_MODE === "true" &&
+    process.env.NEXT_PUBLIC_CHATGPT_VM === "true";
+
   // Base tabs visible to all users
   const baseTabs = [
     { id: "Personalization", label: "Personalization", icon: Settings },
     { id: "Custom Provider", label: "Custom Provider", icon: Plug },
+    ...(chatGPTEnabled
+      ? [
+          {
+            id: "OpenAI Accounts",
+            label: "OpenAI Accounts",
+            icon: UserRoundCheck,
+          },
+        ]
+      : []),
     { id: "Security", label: "Security", icon: Shield },
     { id: "Data controls", label: "Data controls", icon: Database },
   ];
@@ -185,7 +200,7 @@ const SettingsDialog = ({
           >
             {/* Tabs */}
             <div
-              className={`${isMobile ? "overflow-x-auto md:overflow-x-visible border-r pb-2 md:pb-0 relative" : "md:w-[221px] border-r"}`}
+              className={`${isMobile ? "overflow-x-auto md:overflow-x-visible border-r pb-2 md:pb-0 relative" : "md:w-[221px] overflow-y-auto border-r"}`}
             >
               {!isMobile && (
                 <div className="items-center hidden px-5 pt-5 pb-3 md:flex">
@@ -245,6 +260,10 @@ const SettingsDialog = ({
                     onManageNotes={handleManageNotes}
                     subscription={subscription}
                   />
+                )}
+
+                {chatGPTEnabled && activeTab === "OpenAI Accounts" && (
+                  <OpenAIAccountsTab />
                 )}
 
                 {activeTab === "Security" && <SecurityTab />}

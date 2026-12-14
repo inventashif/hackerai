@@ -1,4 +1,10 @@
-import { createPrivateKey, createPublicKey, type KeyObject } from "node:crypto";
+import {
+  createHash,
+  randomUUID,
+  createPrivateKey,
+  createPublicKey,
+  type KeyObject,
+} from "node:crypto";
 import { readFileSync } from "node:fs";
 import { exportJWK, SignJWT, jwtVerify, type JWTPayload } from "jose";
 import { loginStore, SESSION_SECONDS } from "./login-security";
@@ -92,6 +98,26 @@ export async function getPersonalJwks() {
       },
     ],
   };
+}
+
+// Bind one authenticated settings operation to the VM. The browser session
+// cookie and its raw identifier stay on the web server.
+export async function signChatGPTCommand(session: string, body: string) {
+  const hash = (value: string) =>
+    createHash("sha256").update(value).digest("base64url");
+  return new SignJWT({ owner: hash(session), digest: hash(body) })
+    .setProtectedHeader({
+      alg: JWT_ALG,
+      kid: process.env.PERSONAL_JWT_KEY_ID || "hackerai-personal-v2",
+      typ: "JWT",
+    })
+    .setIssuer("inventashif:personal-web")
+    .setAudience("inventashif:chatgpt-vm")
+    .setSubject(PERSONAL_USER_ID)
+    .setJti(randomUUID())
+    .setIssuedAt()
+    .setExpirationTime("45s")
+    .sign(privateKey());
 }
 
 export async function signPersonalAccessToken(): Promise<string> {
