@@ -34,7 +34,7 @@ export function ModeOptionItem({
           <span className="font-medium">{title}</span>
           {showLock && <Lock className="w-3 h-3 text-muted-foreground" />}
           {showProBadge && (
-            <span className="flex items-center gap-1 rounded-full py-1 px-2 text-xs font-medium bg-premium-bg text-premium-text hover:bg-premium-hover border-0 transition-all duration-200">
+            <span className="flex items-center gap-1 rounded-full py-1 px-2 text-xs font-medium bg-premium-bg text-premium-text hover:bg-premium-hover border-0 transition-colors duration-200">
               PRO
             </span>
           )}

@@ -57,20 +57,14 @@ import {
   getDefaultModelForMode,
   type ModelOption,
 } from "./ModelSelector/constants";
-import {
-  isCoarenaModel,
-  isCustomModel,
-  isKiroModel,
-  isLovableModel,
-  isZenModel,
-} from "@/types/chat";
+import { isCoarenaModel, isCustomModel, isKiroModel } from "@/types/chat";
 
 // ── Kiro models (fetched from the local Kiro Gateway via /api/kiro/status) ──
 function useKiroModels(open: boolean, enabled: boolean) {
   const [models, setModels] = useState<ModelOption[] | null>(null);
 
   useEffect(() => {
-    if (!open || !enabled || models !== null) return;
+    if (!open || !enabled) return;
     let cancelled = false;
     fetch("/api/kiro/status")
       .then((r) =>
@@ -104,7 +98,7 @@ function useKiroModels(open: boolean, enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [open, enabled, models]);
+  }, [open, enabled]);
 
   // Derived rather than a second piece of state: we are loading exactly when
   // the catalog is wanted but has not arrived. Tracking it separately would
@@ -115,59 +109,11 @@ function useKiroModels(open: boolean, enabled: boolean) {
   return { models, loading };
 }
 
-function useLovableModels(open: boolean, enabled: boolean) {
-  const [models, setModels] = useState<ModelOption[] | null>(null);
-
-  useEffect(() => {
-    if (!open || !enabled || models !== null) return;
-    let cancelled = false;
-    fetch("/api/lovable/status")
-      .then((r) =>
-        r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
-      )
-      .then(
-        (json: {
-          available?: boolean;
-          models?: {
-            id: string;
-            modelId: string;
-            name: string;
-            supportsThinking: boolean;
-          }[];
-        }) => {
-          if (cancelled) return;
-          if (!json.available) {
-            setModels([]);
-            return;
-          }
-          const list = Array.isArray(json.models) ? json.models : [];
-          setModels(
-            list.map((model) => ({
-              id: model.id as SelectedModel,
-              label: model.name.replace(/\s*\(Lovable\)$/, ""),
-              description: "Via Lovable AI Gateway",
-              poweredBy: model.modelId,
-              thinking: model.supportsThinking,
-            })),
-          );
-        },
-      )
-      .catch(() => {
-        if (!cancelled) setModels([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [open, enabled, models]);
-
-  return { models, loading: open && enabled && models === null };
-}
-
 function useCoarenaModels(open: boolean, enabled: boolean) {
   const [models, setModels] = useState<ModelOption[] | null>(null);
 
   useEffect(() => {
-    if (!open || !enabled || models !== null) return;
+    if (!open || !enabled) return;
     let cancelled = false;
     fetch("/api/coarena/status")
       .then((r) =>
@@ -206,7 +152,7 @@ function useCoarenaModels(open: boolean, enabled: boolean) {
     return () => {
       cancelled = true;
     };
-  }, [open, enabled, models]);
+  }, [open, enabled]);
 
   return { models, loading: open && enabled && models === null };
 }
@@ -241,9 +187,7 @@ function useCustomModels(open: boolean, enabled: boolean) {
               id: m.id as SelectedModel,
               label: m.name
                 .split(/[-_/]/)
-                .map((w) =>
-                  w ? w.charAt(0).toUpperCase() + w.slice(1) : w,
-                )
+                .map((w) => (w ? w.charAt(0).toUpperCase() + w.slice(1) : w))
                 .join(" "),
               description: "Via custom provider",
               poweredBy: m.modelId,
@@ -262,36 +206,26 @@ function useCustomModels(open: boolean, enabled: boolean) {
   return { models, loading: open && enabled && models === null };
 }
 
-// ── Zen free models (fetched from /api/zen/models like `opencode zen`) ──
-function useZenFreeModels(open: boolean) {
+function useSubqModel(open: boolean) {
   const [models, setModels] = useState<ModelOption[] | null>(null);
 
   useEffect(() => {
     if (!open || models !== null) return;
     let cancelled = false;
-    fetch("/api/zen/models")
-      .then((r) =>
-        r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
-      )
-      .then((json: { data?: { id: string }[] }) => {
-        if (cancelled) return;
-        const list = Array.isArray(json.data) ? json.data : [];
-        const opts: ModelOption[] = list.map((m) => {
-          const id = m.id as SelectedModel;
-          // Pretty label from id: "deepseek-v4-flash-free" -> "DeepSeek V4 Flash"
-          const label = id
-            .replace(/-free$/, "")
-            .split("-")
-            .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-            .join(" ");
-          return {
-            id,
-            label: label || id,
-            description: "Free via Opencode Zen",
-            poweredBy: id,
-          };
-        });
-        setModels(opts);
+    fetch("/api/subq/status")
+      .then((response) => (response.ok ? response.json() : Promise.reject()))
+      .then((result: { models?: { id: string; name: string }[] }) => {
+        if (!cancelled) {
+          setModels(
+            (result.models ?? []).map((model) => ({
+              id: model.id,
+              label: model.name,
+              description: "Long-context reasoning via SubQ.ai",
+              poweredBy: model.id,
+              thinking: true,
+            })),
+          );
+        }
       })
       .catch(() => {
         if (!cancelled) setModels([]);
@@ -301,12 +235,7 @@ function useZenFreeModels(open: boolean) {
     };
   }, [open, models]);
 
-  // Derived rather than a second piece of state (see `useKiroModels` above):
-  // avoids calling setState synchronously inside the effect, which triggers
-  // a cascading re-render (react-hooks/set-state-in-effect).
-  const loading = open && models === null;
-
-  return { models, loading };
+  return models;
 }
 
 // ── Shared sub-components ──────────────────────────────────────────
@@ -334,7 +263,7 @@ const isModelLockedForSubscription = (
   model: SelectedModel,
   extraUsageAvailable = false,
 ): boolean =>
-  subscription === "free" ||
+  (subscription === "free" && model !== "subq-savant-1.4") ||
   (isMaxModel(model) && !canUseMaxModel(subscription, { extraUsageAvailable }));
 
 const getLockedModelCta = (
@@ -544,16 +473,13 @@ const ModelOptionList = ({
   onSelect,
   onClose,
   mobile = false,
-  zenModels,
-  zenModelsLoading,
   kiroModels,
   kiroModelsLoading,
-  lovableModels,
-  lovableModelsLoading,
   coarenaModels,
   coarenaModelsLoading,
   customModels,
   customModelsLoading,
+  subqModels,
 }: {
   options: ModelOption[];
   value: SelectedModel;
@@ -566,16 +492,13 @@ const ModelOptionList = ({
   onSelect: (option: ModelOption) => void;
   onClose: () => void;
   mobile?: boolean;
-  zenModels?: ModelOption[] | null;
-  zenModelsLoading?: boolean;
   kiroModels?: ModelOption[] | null;
   kiroModelsLoading?: boolean;
-  lovableModels?: ModelOption[] | null;
-  lovableModelsLoading?: boolean;
   coarenaModels?: ModelOption[] | null;
   coarenaModelsLoading?: boolean;
   customModels?: ModelOption[] | null;
   customModelsLoading?: boolean;
+  subqModels?: ModelOption[] | null;
 }) => (
   <div className="flex flex-col gap-px">
     {isFreeUser ? (
@@ -705,39 +628,24 @@ const ModelOptionList = ({
       );
     })}
 
-    {/* Zen free models — like `opencode zen` */}
-    {zenModels && zenModels.length > 0 ? (
+    {subqModels && subqModels.length > 0 ? (
       <>
         <div className="my-1 border-b border-border/50" />
-        <div className="px-2 pt-1 pb-0.5">
-          <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            OPENCODE ZEN — FREE
-          </span>
+        <div className="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-widest text-muted-foreground/70">
+          SUBQ.AI
         </div>
-        {zenModels.map((option) => {
-          const isSelected = value === option.id;
-          // Zen free models are always available (no lock) — they use the local Zen gateway
-          return (
-            <div key={option.id}>
-              <ModelOptionButton
-                option={option}
-                isSelected={isSelected}
-                isLocked={false}
-                isPending={false}
-                subscription={subscription}
-                onSelect={onSelect}
-                mobile={mobile}
-              />
-            </div>
-          );
-        })}
-      </>
-    ) : zenModelsLoading ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading Zen models…
-        </div>
+        {subqModels.map((option) => (
+          <ModelOptionButton
+            key={option.id}
+            option={option}
+            isSelected={value === option.id}
+            isLocked={false}
+            isPending={false}
+            subscription={subscription}
+            onSelect={onSelect}
+            mobile={mobile}
+          />
+        ))}
       </>
     ) : null}
 
@@ -747,7 +655,7 @@ const ModelOptionList = ({
         <div className="my-1 border-b border-border/50" />
         <div className="px-2 pt-1 pb-0.5">
           <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            KIRO GATEWAY
+            KIRO GATEWAY — FREE-TIER MODELS
           </span>
         </div>
         {kiroModels.map((option) => (
@@ -755,9 +663,6 @@ const ModelOptionList = ({
             <ModelOptionButton
               option={option}
               isSelected={value === option.id}
-              // Kiro runs against a personal quota via the local gateway, so
-              // there is no per-model subscription lock. Free users never
-              // reach this list (see `useKiroModels` gating).
               isLocked={false}
               isPending={false}
               subscription={subscription}
@@ -776,44 +681,24 @@ const ModelOptionList = ({
       </>
     ) : null}
 
-    {lovableModels && lovableModels.length > 0 ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="px-2 pt-1 pb-0.5">
-          <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            LOVABLE AI
-          </span>
-        </div>
-        {lovableModels.map((option) => (
-          <div key={option.id}>
-            <ModelOptionButton
-              option={option}
-              isSelected={value === option.id}
-              isLocked={false}
-              isPending={false}
-              subscription={subscription}
-              onSelect={onSelect}
-              mobile={mobile}
-            />
-          </div>
-        ))}
-      </>
-    ) : lovableModelsLoading ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading Lovable models…
-        </div>
-      </>
-    ) : null}
-
     {coarenaModels && coarenaModels.length > 0 ? (
       <>
         <div className="my-1 border-b border-border/50" />
         <div className="px-2 pt-1 pb-0.5">
           <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            COARENA
+            COARENA — FREE-PLAN MODELS
           </span>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            CoArena stores prompts and replies and may use them in datasets.{" "}
+            <a
+              href="https://coarena.ai/developers"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Details
+            </a>
+          </p>
         </div>
         {coarenaModels.map((option) => (
           <div key={option.id}>
@@ -904,121 +789,118 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
       : (normalizeMaxModelForSubscription(subscriptionValue, subscription, {
           extraUsageAvailable: maxModelExtraUsageAvailable,
         }) ?? "auto");
-  // Zen, Kiro, Lovable, CoArena, and custom models are direct selections — treat them as non-auto
-  const isZenSelected = isZenModel(displayValue);
+  // External provider models are direct selections.
   const isKiroSelected = isKiroModel(displayValue);
-  const isLovableSelected = isLovableModel(displayValue);
   const isCoarenaSelected = isCoarenaModel(displayValue);
   const isCustomSelected = isCustomModel(displayValue);
   const isAuto =
     displayValue === "auto" &&
-    !isZenSelected &&
     !isKiroSelected &&
-    !isLovableSelected &&
     !isCoarenaSelected &&
     !isCustomSelected;
 
   const options = isAgentMode(mode) ? AGENT_MODEL_OPTIONS : ASK_MODEL_OPTIONS;
 
-  const { models: zenModels, loading: zenModelsLoading } =
-    useZenFreeModels(open);
-  // Free users are routed to the auto router regardless of selection
-  // (see `selectModel` in lib/chat/chat-processor.ts), so don't offer Kiro
-  // to them or spend a request fetching the catalog.
   const { models: kiroModels, loading: kiroModelsLoading } = useKiroModels(
-    open,
+    open || isKiroSelected,
     !isFreeUser,
   );
-  const { models: lovableModels, loading: lovableModelsLoading } =
-    useLovableModels(open, !isFreeUser);
   const { models: coarenaModels, loading: coarenaModelsLoading } =
-    useCoarenaModels(open, !isFreeUser);
+    useCoarenaModels(open || isCoarenaSelected, !isFreeUser);
   const { models: customModels, loading: customModelsLoading } =
     useCustomModels(open, !isFreeUser);
+  const subqModels = useSubqModel(open);
+
+  useEffect(() => {
+    if (
+      (isKiroSelected &&
+        kiroModels !== null &&
+        !kiroModels.some((model) => model.id === displayValue)) ||
+      (isCoarenaSelected &&
+        coarenaModels !== null &&
+        !coarenaModels.some((model) => model.id === displayValue))
+    ) {
+      onChange("auto");
+    }
+  }, [
+    coarenaModels,
+    displayValue,
+    isCoarenaSelected,
+    isKiroSelected,
+    kiroModels,
+    onChange,
+  ]);
 
   const effectiveValue = isAuto ? getDefaultModelForMode(mode) : displayValue;
   // Resolve selected label from tier options, or gateway lists
   const selectedFromTier = options.find((opt) => opt.id === effectiveValue);
-  const selectedFromZen = zenModels?.find((opt) => opt.id === effectiveValue);
   const selectedFromKiro = kiroModels?.find((opt) => opt.id === effectiveValue);
-  const selectedFromLovable = lovableModels?.find(
-    (opt) => opt.id === effectiveValue,
-  );
   const selectedFromCoarena = coarenaModels?.find(
     (opt) => opt.id === effectiveValue,
   );
   const selectedFromCustom = customModels?.find(
     (opt) => opt.id === effectiveValue,
   );
+  const selectedFromSubq = subqModels?.find((opt) => opt.id === effectiveValue);
   const selected =
     selectedFromTier ??
-    selectedFromZen ??
     selectedFromKiro ??
-    selectedFromLovable ??
     selectedFromCoarena ??
     selectedFromCustom ??
-    (isZenSelected
+    selectedFromSubq ??
+    (effectiveValue === "subq-savant-1.4"
+      ? { id: effectiveValue, label: "SubQ Savant 1.4" }
+      : undefined) ??
+    (isKiroSelected
       ? {
+          // The catalog may not have loaded yet (e.g. restored from
+          // localStorage before the popover is opened), so derive a label.
           id: effectiveValue,
           label: effectiveValue
-            .replace(/-free$/, "")
+            .replace(/^kiro-/, "")
             .split("-")
             .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
             .join(" "),
-          poweredBy: effectiveValue,
+          poweredBy: effectiveValue.replace(/^kiro-/, ""),
         }
-      : isKiroSelected
+      : isCoarenaSelected
         ? {
-            // The catalog may not have loaded yet (e.g. restored from
-            // localStorage before the popover is opened), so derive a label.
             id: effectiveValue,
             label: effectiveValue
-              .replace(/^kiro-/, "")
+              .replace(/^coarena-/, "")
               .split("-")
               .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
               .join(" "),
-            poweredBy: effectiveValue.replace(/^kiro-/, ""),
+            poweredBy: effectiveValue.replace(/^coarena-/, ""),
           }
-        : isLovableSelected
+        : isCustomSelected
           ? {
               id: effectiveValue,
               label: effectiveValue
-                .replace(/^lovable-/, "")
-                .split("-")
+                .replace(/^custom-/, "")
+                .split(/[-_/]/)
                 .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
                 .join(" "),
-              poweredBy: effectiveValue.replace(/^lovable-/, ""),
+              poweredBy: effectiveValue.replace(/^custom-/, ""),
             }
-          : isCoarenaSelected
-            ? {
-                id: effectiveValue,
-                label: effectiveValue
-                  .replace(/^coarena-/, "")
-                  .split("-")
-                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                  .join(" "),
-                poweredBy: effectiveValue.replace(/^coarena-/, ""),
-              }
-            : isCustomSelected
-            ? {
-                id: effectiveValue,
-                label: effectiveValue
-                  .replace(/^custom-/, "")
-                  .split(/[-_/]/)
-                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
-                  .join(" "),
-                poweredBy: effectiveValue.replace(/^custom-/, ""),
-              }
-            : options[0]);
+          : options[0]);
 
   const isFreeAgent = isFreeUser && isAgentMode(mode);
   const triggerLabel = isFreeAgent
-    ? "Auto"
+    ? displayValue !== "auto"
+      ? selected.label
+      : "Auto"
     : isFreeUser
-      ? "Model"
+      ? displayValue !== "auto"
+        ? selected.label
+        : "Model"
       : isAuto
         ? "Auto"
         : selected.label;
+  const compactTriggerLabel =
+    isMobile && !isAuto
+      ? triggerLabel.replace(/^HackerAI |^SubQ /, "")
+      : triggerLabel;
 
   const handleAutoSelect = () => {
     onChange("auto");
@@ -1066,13 +948,17 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     <Button
       variant="ghost"
       size="sm"
+      title={isAuto ? "Auto" : selected.label}
       onClick={isMobile ? () => setOpen(true) : undefined}
       aria-expanded={isMobile ? open : undefined}
       aria-haspopup={isMobile ? "dialog" : undefined}
-      className="h-7 px-2 gap-1 text-sm font-medium rounded-md bg-transparent hover:bg-muted/30 focus-visible:ring-1 min-w-0 shrink"
+      className="h-7 max-w-[90px] shrink gap-1 rounded-md bg-transparent px-2 text-sm font-medium hover:bg-muted/30 focus-visible:ring-1 sm:max-w-none"
     >
-      <span className="truncate">{triggerLabel}</span>
-      <ChevronDown className="h-3 w-3 ml-0.5 shrink-0" />
+      <span className="truncate">{compactTriggerLabel}</span>
+      <ChevronDown
+        className={`h-3 w-3 ml-0.5 shrink-0 motion-safe:transition-transform motion-safe:duration-200 ${open ? "rotate-180" : ""}`}
+        aria-hidden="true"
+      />
     </Button>
   );
 
@@ -1141,16 +1027,13 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
               onSelect={handleModelSelect}
               onClose={() => setOpen(false)}
               mobile
-              zenModels={zenModels}
-              zenModelsLoading={zenModelsLoading}
               kiroModels={kiroModels}
               kiroModelsLoading={kiroModelsLoading}
-              lovableModels={lovableModels}
-              lovableModelsLoading={lovableModelsLoading}
               coarenaModels={coarenaModels}
               coarenaModelsLoading={coarenaModelsLoading}
               customModels={customModels}
               customModelsLoading={customModelsLoading}
+              subqModels={subqModels}
             />
           </SheetContent>
         </Sheet>
@@ -1178,16 +1061,13 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
             onAutoSelect={handleAutoSelect}
             onSelect={handleModelSelect}
             onClose={() => setOpen(false)}
-            zenModels={zenModels}
-            zenModelsLoading={zenModelsLoading}
             kiroModels={kiroModels}
             kiroModelsLoading={kiroModelsLoading}
-            lovableModels={lovableModels}
-            lovableModelsLoading={lovableModelsLoading}
             coarenaModels={coarenaModels}
             coarenaModelsLoading={coarenaModelsLoading}
             customModels={customModels}
             customModelsLoading={customModelsLoading}
+            subqModels={subqModels}
           />
         </PopoverContent>
       </Popover>

@@ -78,7 +78,7 @@ export function AgentUpgradeDialog({
               desktopBridgeStatus === "failed" ? (
                 <button
                   onClick={onRetryDesktopBridge}
-                  className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 transition-colors"
+                  className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   data-testid="agent-retry-desktop-button"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
@@ -96,7 +96,7 @@ export function AgentUpgradeDialog({
               ) : desktopBridgeStatus === "connected" ? (
                 <button
                   onClick={onUseConnectedDesktop}
-                  className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 transition-colors"
+                  className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                   data-testid="agent-use-desktop-button"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
@@ -116,7 +116,10 @@ export function AgentUpgradeDialog({
                   data-testid="agent-desktop-connecting"
                 >
                   <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
-                    <LoaderCircle className="h-4 w-4 animate-spin" />
+                    <LoaderCircle
+                      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-medium">
@@ -129,12 +132,12 @@ export function AgentUpgradeDialog({
                 </div>
               )
             ) : (
-              <button
-                onClick={() => {
-                  onOpenChange(false);
-                  window.open("/download", "_blank");
-                }}
-                className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 transition-colors"
+              <a
+                href="/download"
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => onOpenChange(false)}
+                className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
                 data-testid="agent-install-desktop-button"
               >
                 <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
@@ -146,14 +149,14 @@ export function AgentUpgradeDialog({
                     Free local Agent runs
                   </div>
                 </div>
-              </button>
+              </a>
             )}
             <button
               onClick={() => {
                 onOpenChange(false);
                 openSettingsDialog("Remote Control");
               }}
-              className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 transition-colors"
+              className="w-full flex items-center gap-3 p-3 rounded-md text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
               data-testid="agent-connect-remote-button"
             >
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border bg-background">
@@ -190,7 +193,7 @@ export function AgentUpgradeDialog({
                 cta_text: "Upgrade for cloud Agent",
               });
             }}
-            className="w-full flex items-center gap-3 p-3 rounded-lg border text-left hover:bg-muted/50 transition-colors"
+            className="w-full flex items-center gap-3 p-3 rounded-lg border text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring transition-colors"
             data-testid="agent-upgrade-button"
           >
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md">

@@ -2,22 +2,21 @@
  * Kiro availability + live model catalog.
  *
  * Backed by the local Kiro Gateway's OpenAI-compatible `GET /v1/models`. The
- * gateway is the source of truth; `KIRO_MODELS` supplies display metadata and
- * acts as an offline fallback.
+ * The gateway confirms availability; only free-tier eligible model IDs are
+ * returned to the picker.
  *
  * Auth-gated because Kiro traffic consumes a personal quota.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getUserID } from "@/lib/auth/get-user-id";
+import { FREE_KIRO_MODEL_IDS } from "@/types/chat";
 import {
   getKiroGatewayApiKey,
   getKiroGatewayBaseURL,
   isKiroEnabled,
 } from "@/lib/ai/providers/kiro";
 import {
-  getKiroModelId,
   getKiroModelName,
-  KIRO_MODEL_KEYS,
   kiroModelSupportsThinking,
   toKiroModelKey,
 } from "@/lib/ai/providers/kiro-models";
@@ -37,14 +36,6 @@ type KiroModelEntry = {
 };
 
 let cached: { data: KiroModelEntry[]; expiresAt: number } | null = null;
-
-const staticCatalog = (): KiroModelEntry[] =>
-  KIRO_MODEL_KEYS.map((key) => ({
-    id: key,
-    modelId: getKiroModelId(key),
-    name: getKiroModelName(key),
-    supportsThinking: kiroModelSupportsThinking(key),
-  }));
 
 export async function GET(req: NextRequest) {
   try {
@@ -94,15 +85,17 @@ export async function GET(req: NextRequest) {
       .map((m) => m.id)
       .filter((id): id is string => typeof id === "string" && id.length > 0);
 
-    const models: KiroModelEntry[] = gatewayIds.map((gatewayId) => {
-      const key = toKiroModelKey(gatewayId);
-      return {
-        id: key,
-        modelId: gatewayId,
-        name: getKiroModelName(key),
-        supportsThinking: kiroModelSupportsThinking(key),
-      };
-    });
+    const models: KiroModelEntry[] = gatewayIds
+      .filter((id) => (FREE_KIRO_MODEL_IDS as readonly string[]).includes(id))
+      .map((gatewayId) => {
+        const key = toKiroModelKey(gatewayId);
+        return {
+          id: key,
+          modelId: gatewayId,
+          name: getKiroModelName(key),
+          supportsThinking: kiroModelSupportsThinking(key),
+        };
+      });
 
     // An empty list means the gateway has no usable accounts. Don't advertise
     // Kiro in that case; the picker would offer models that always fail.
@@ -122,20 +115,10 @@ export async function GET(req: NextRequest) {
       source: "gateway",
     });
   } catch (error) {
-    // Gateway unreachable (not running, or not reachable from this runtime -
-    // expected on Vercel when the gateway is bound to localhost). Serve stale
-    // cache, then the static catalog, so a transient blip doesn't empty the UI.
-    if (cached) {
-      return NextResponse.json({
-        available: true,
-        models: cached.data,
-        source: "stale",
-      });
-    }
-
+    // A catalog failure cannot confirm that any model is working.
     return NextResponse.json({
       available: false,
-      models: staticCatalog(),
+      models: [],
       hint: `Kiro Gateway unreachable at ${getKiroGatewayBaseURL()}: ${
         error instanceof Error ? error.message : "unknown error"
       }`,

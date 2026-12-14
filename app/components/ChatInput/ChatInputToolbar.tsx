@@ -9,7 +9,10 @@ import { AgentPermissionSelector } from "@/app/components/AgentPermissionSelecto
 import { FileExplorerSheet } from "@/app/components/FileExplorerSheet";
 import { ReasoningTierToggle } from "@/app/components/ReasoningTierToggle";
 import { RedeemCodeDialog } from "@/app/components/RedeemCodeDialog";
-import { readReasoningTier, writeReasoningTier } from "@/lib/utils/client-storage";
+import {
+  readReasoningTier,
+  writeReasoningTier,
+} from "@/lib/utils/client-storage";
 import type { ReasoningTier } from "@/types/chat";
 import {
   SubmitStopButton,
@@ -42,8 +45,12 @@ export function ChatInputToolbar({
     subscription,
   } = useGlobalState();
   const { user } = useAuth();
-  const [reasoningTier, setReasoningTier] = useState<ReasoningTier | null>(null);
+  const [reasoningTier, setReasoningTier] = useState<ReasoningTier | null>(
+    null,
+  );
   useEffect(() => {
+    // The storage value is read after mount to avoid a hydration mismatch.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setReasoningTier(readReasoningTier());
   }, []);
   const handleReasoningTierChange = (tier: ReasoningTier) => {
@@ -59,7 +66,7 @@ export function ChatInputToolbar({
   );
 
   return (
-    <div className="px-3 flex gap-2 items-center min-w-0">
+    <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 sm:gap-2">
       <div className="shrink-0">
         <AttachmentButton onAttachClick={onAttachClick} disabled={!isOnline} />
       </div>
@@ -71,7 +78,7 @@ export function ChatInputToolbar({
       ) : null}
       {showFreeAskComputerActivation ? <FreeAskComputerActivation /> : null}
       {isAgentMode(chatMode) ? (
-        <>
+        <div className="order-2 flex w-full min-w-0 items-center gap-2 md:order-1 md:w-auto">
           <div
             className="hidden md:block"
             data-testid="chat-input-desktop-permission"
@@ -92,11 +99,15 @@ export function ChatInputToolbar({
             <FileExplorerSheet />
           </div>
           <div data-testid="chat-input-reasoning-toggle">
-            <ReasoningTierToggle value={reasoningTier} onChange={handleReasoningTierChange} subscription={subscription} />
+            <ReasoningTierToggle
+              value={reasoningTier}
+              onChange={handleReasoningTierChange}
+              subscription={subscription}
+            />
           </div>
-        </>
+        </div>
       ) : null}
-      <div className="ml-auto shrink-0 flex items-center gap-2.5">
+      <div className="order-1 ml-auto flex min-w-0 items-center gap-1.5 md:order-2 md:gap-2.5">
         {user ? (
           <ModelSelector
             value={selectedModel}

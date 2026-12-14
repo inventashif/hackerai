@@ -51,6 +51,7 @@ const COST_CONFIG: Record<
 const MAX_DOLLARS = 3;
 
 export function CostIndicator({ modelId }: { modelId: string }) {
+  if (modelId === "subq-savant-1.4") return null;
   const tier = getCostTier(modelId);
   const config = COST_CONFIG[tier];
 

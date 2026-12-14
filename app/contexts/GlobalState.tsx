@@ -20,6 +20,12 @@ import {
   type QueueBehavior,
   type SandboxPreference,
   isChatMode,
+  isCoarenaModel,
+  isKiroModel,
+  isLovableModel,
+  isZenModel,
+  FREE_COARENA_MODEL_IDS,
+  FREE_KIRO_MODEL_IDS,
   normalizeSelectedModelForSubscription,
 } from "@/types/chat";
 import type { Todo } from "@/types";
@@ -540,7 +546,29 @@ const GlobalStateProviderInner: React.FC<GlobalStateProviderProps> = ({
   // the active model is resolved server-side via resolveTierToProviderKey.
   const [selectedModel, setSelectedModelRaw] = useState<SelectedModel>(() => {
     const saved = readSelectedModel();
-    return saved ?? "auto";
+    if (isLovableModel(saved) || isZenModel(saved)) return "auto";
+    if (
+      saved &&
+      isKiroModel(saved) &&
+      !(FREE_KIRO_MODEL_IDS as readonly string[]).includes(
+        saved.slice("kiro-".length),
+      )
+    )
+      return "auto";
+    if (
+      saved &&
+      isCoarenaModel(saved) &&
+      !(FREE_COARENA_MODEL_IDS as readonly string[]).includes(
+        saved.slice("coarena-".length),
+      )
+    )
+      return "auto";
+    return (
+      saved ??
+      (process.env.NEXT_PUBLIC_SUBQ_DEFAULT_MODEL === "true"
+        ? "subq-savant-1.4"
+        : "auto")
+    );
   });
 
   // Persist model preference to localStorage (single key, shared across modes).
@@ -614,7 +642,7 @@ const GlobalStateProviderInner: React.FC<GlobalStateProviderProps> = ({
     if (localSandboxPreference) {
       setSandboxPreference(localSandboxPreference);
     }
-    if (selectedModel !== "auto") {
+    if (selectedModel !== "auto" && selectedModel !== "subq-savant-1.4") {
       setSelectedModelRaw("auto");
     }
 
@@ -714,7 +742,11 @@ const GlobalStateProviderInner: React.FC<GlobalStateProviderProps> = ({
     ) {
       setSandboxPreference(freeDesktopSandboxPreference);
     }
-    if (freeDesktopAgentOnlyActive && selectedModel !== "auto") {
+    if (
+      freeDesktopAgentOnlyActive &&
+      selectedModel !== "auto" &&
+      selectedModel !== "subq-savant-1.4"
+    ) {
       setSelectedModelRaw("auto");
     }
   }, [

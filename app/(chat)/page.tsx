@@ -45,7 +45,7 @@ const UnauthenticatedContent = () => {
 
   const animatedTail = useTypingAnimation({
     phrases: LOGIN_TYPING_TAILS,
-    enabled: true,
+    enabled: input.length === 0,
   });
   const animatedPlaceholder = `${LOGIN_TYPING_PREFIX}${animatedTail}`;
 
@@ -84,7 +84,7 @@ const UnauthenticatedContent = () => {
               What will you hack today?
             </h1>
             <p className="text-muted-foreground text-lg leading-tight md:text-xl">
-              Find and fix vulnerabilities by working with AI.
+              Ask security questions or run tools with Agent.
             </p>
           </div>
 

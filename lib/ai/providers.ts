@@ -20,6 +20,7 @@ import {
   KIRO_MODELS,
 } from "./providers/kiro-models";
 import { createLovableProvider } from "./providers/lovable";
+import { createSubqModel, SUBQ_MODEL_KEY } from "./providers/subq";
 import {
   getLovableModelName,
   isLovableModelKey,
@@ -267,7 +268,24 @@ const resolveZenModelId = (openRouterSlug: string): string => {
   // deepseek-ai, meta — distinct from OpenRouter slugs like
   // "deepseek/deepseek-v4-flash-0731".
   if (isCustomProvider) {
-    const nvidiaOrgs = ["z-ai/", "moonshotai/", "nvidia/", "deepseek-ai/", "meta/", "01-ai/", "adept/", "ai21labs/", "aisingapore/", "bigcode/", "databricks/", "google/", "ibm/", "microsoft/", "mistralai/", "nv-mistralai/"];
+    const nvidiaOrgs = [
+      "z-ai/",
+      "moonshotai/",
+      "nvidia/",
+      "deepseek-ai/",
+      "meta/",
+      "01-ai/",
+      "adept/",
+      "ai21labs/",
+      "aisingapore/",
+      "bigcode/",
+      "databricks/",
+      "google/",
+      "ibm/",
+      "microsoft/",
+      "mistralai/",
+      "nv-mistralai/",
+    ];
     if (nvidiaOrgs.some((org) => openRouterSlug.startsWith(org))) {
       return openRouterSlug;
     }
@@ -422,6 +440,7 @@ const baseProviders = {
   ...kiroProviders,
   ...lovableProviders,
   ...coarenaProviders,
+  [SUBQ_MODEL_KEY]: createSubqModel(),
 } as Record<string, any>;
 
 // Also handle any future free models dynamically (e.g., new -free suffix)
@@ -516,6 +535,7 @@ export const modelDisplayNames: Record<ModelName, string> &
 };
 
 export const getModelDisplayName = (modelName: ModelName): string => {
+  if (modelName === SUBQ_MODEL_KEY) return "SubQ Savant 1.4";
   if (modelDisplayNames[modelName]) return modelDisplayNames[modelName];
   // Gateway-only Kiro models absent from the static catalog get a derived label.
   if (isKiroModelKey(modelName)) return getKiroModelName(modelName);
@@ -653,6 +673,7 @@ export function resolveTierToProviderKey(
   if (typeof tier === "string" && isLovableModelKey(tier)) {
     return tier as ModelName;
   }
+  if (tier === SUBQ_MODEL_KEY) return SUBQ_MODEL_KEY as ModelName;
   // Direct CoArena model selection also bypasses tier mapping.
   if (typeof tier === "string" && isCoarenaModelKey(tier)) {
     return tier as ModelName;

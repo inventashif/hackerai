@@ -137,7 +137,11 @@ function useAutoSelectNewRemoteConnection({
       setSandboxPreference(newConnection.connectionId);
     }
 
-    if (subscription === "free" && selectedModel !== "auto") {
+    if (
+      subscription === "free" &&
+      selectedModel !== "auto" &&
+      selectedModel !== "subq-savant-1.4"
+    ) {
       setSelectedModel("auto");
     }
 
@@ -452,15 +456,15 @@ const RemoteControlTab = () => {
                     <span className="text-green-600 dark:text-green-400">
                       ●
                     </span>{" "}
-                    — remote machines connect through the public callback
-                    (needs @hackerai/local ≥ {MIN_REMOTE_CLIENT_VERSION}). The
-                    address changes when the tunnel restarts; copy a fresh
-                    command if a remote sandbox stops connecting.
+                    — remote machines connect through the public callback (needs
+                    @hackerai/local ≥ {MIN_REMOTE_CLIENT_VERSION}). The address
+                    changes when the tunnel restarts; copy a fresh command if a
+                    remote sandbox stops connecting.
                   </>
                 ) : (
                   <>
-                    A remote machine cannot reach localhost, so it gets a
-                    public cloudflared callback instead. Waiting for the tunnel…
+                    A remote machine cannot reach localhost, so it gets a public
+                    cloudflared callback instead. Waiting for the tunnel…
                   </>
                 )}
               </p>

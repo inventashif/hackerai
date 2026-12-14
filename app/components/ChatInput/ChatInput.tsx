@@ -603,7 +603,7 @@ export const ChatInput = ({
   // 1. Requires a connected local sandbox — Desktop may use either its
   //    built-in bridge or a separately connected local runner
   // 2. Force local sandbox preference (not e2b)
-  // 3. Force auto model selection
+  // 3. Keep available free provider models or use Auto
   const isFreeAgent =
     !isCheckingProPlan && subscription === "free" && isAgentMode(chatMode);
   const freeAgentSandboxAvailable = freeDesktopAgentOnlyActive
@@ -665,7 +665,7 @@ export const ChatInput = ({
     ) {
       setSandboxPreference(defaultLocalSandboxPreference);
     }
-    if (selectedModel !== "auto") {
+    if (selectedModel !== "auto" && selectedModel !== "subq-savant-1.4") {
       setSelectedModel("auto");
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps

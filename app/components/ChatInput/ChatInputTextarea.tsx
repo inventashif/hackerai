@@ -166,6 +166,7 @@ export function ChatInputTextarea({
   return (
     <div className="overflow-y-auto pl-4 pr-2">
       <TextareaAutosize
+        aria-label="Message"
         ref={textareaRef}
         value={input}
         onChange={(e) => setInput(e.target.value)}

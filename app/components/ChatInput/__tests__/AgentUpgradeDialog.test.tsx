@@ -104,8 +104,9 @@ describe("AgentUpgradeDialog", () => {
       />,
     );
 
-    expect(
-      screen.getByTestId("agent-install-desktop-button"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("agent-install-desktop-button")).toHaveAttribute(
+      "href",
+      "/download",
+    );
   });
 });

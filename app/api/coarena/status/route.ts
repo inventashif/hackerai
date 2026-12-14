@@ -3,22 +3,21 @@
  *
  * Backed by CoArena's OpenAI-compatible `GET /v1/models`, called directly
  * in code through the rotating-key fetch (no separate proxy process).
- * CoArena is the source of truth; `COARENA_MODELS` supplies display
- * metadata and acts as an offline fallback.
+ * CoArena confirms availability; only documented free-plan model IDs are
+ * returned to the picker.
  *
  * Auth-gated because CoArena traffic consumes the owner's API keys.
  */
 import { NextRequest, NextResponse } from "next/server";
 import { getUserID } from "@/lib/auth/get-user-id";
+import { FREE_COARENA_MODEL_IDS } from "@/types/chat";
 import {
   coarenaRotatingFetch,
   getCoarenaBaseURL,
   isCoarenaEnabled,
 } from "@/lib/ai/providers/coarena";
 import {
-  COARENA_MODEL_KEYS,
   coarenaModelSupportsThinking,
-  getCoarenaModelId,
   getCoarenaModelName,
   toCoarenaModelKey,
 } from "@/lib/ai/providers/coarena-models";
@@ -38,14 +37,6 @@ type CoarenaModelEntry = {
 };
 
 let cached: { data: CoarenaModelEntry[]; expiresAt: number } | null = null;
-
-const staticCatalog = (): CoarenaModelEntry[] =>
-  COARENA_MODEL_KEYS.map((key) => ({
-    id: key,
-    modelId: getCoarenaModelId(key),
-    name: getCoarenaModelName(key),
-    supportsThinking: coarenaModelSupportsThinking(key),
-  }));
 
 export async function GET(req: NextRequest) {
   try {
@@ -71,13 +62,10 @@ export async function GET(req: NextRequest) {
   }
 
   try {
-    const res = await coarenaRotatingFetch(
-      `${getCoarenaBaseURL()}/models`,
-      {
-        cache: "no-store",
-        signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
-      },
-    );
+    const res = await coarenaRotatingFetch(`${getCoarenaBaseURL()}/models`, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
 
     if (!res.ok) {
       // Surface auth problems distinctly: dead keys are the most likely
@@ -97,15 +85,19 @@ export async function GET(req: NextRequest) {
       .map((m) => m.id)
       .filter((id): id is string => typeof id === "string" && id.length > 0);
 
-    const models: CoarenaModelEntry[] = coarenaIds.map((coarenaId) => {
-      const key = toCoarenaModelKey(coarenaId);
-      return {
-        id: key,
-        modelId: coarenaId,
-        name: getCoarenaModelName(key),
-        supportsThinking: coarenaModelSupportsThinking(key),
-      };
-    });
+    const models: CoarenaModelEntry[] = coarenaIds
+      .filter((id) =>
+        (FREE_COARENA_MODEL_IDS as readonly string[]).includes(id),
+      )
+      .map((coarenaId) => {
+        const key = toCoarenaModelKey(coarenaId);
+        return {
+          id: key,
+          modelId: coarenaId,
+          name: getCoarenaModelName(key),
+          supportsThinking: coarenaModelSupportsThinking(key),
+        };
+      });
 
     // An empty list means CoArena has no usable models. Don't advertise
     // CoArena in that case; the picker would offer models that always fail.
@@ -125,19 +117,10 @@ export async function GET(req: NextRequest) {
       source: "coarena",
     });
   } catch (error) {
-    // CoArena unreachable. Serve stale cache, then the static catalog, so
-    // a transient blip doesn't empty the UI.
-    if (cached) {
-      return NextResponse.json({
-        available: true,
-        models: cached.data,
-        source: "stale",
-      });
-    }
-
+    // A catalog failure cannot confirm that any model is working.
     return NextResponse.json({
       available: false,
-      models: staticCatalog(),
+      models: [],
       hint: `CoArena unreachable at ${getCoarenaBaseURL()}: ${
         error instanceof Error ? error.message : "unknown error"
       }`,

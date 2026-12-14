@@ -19,14 +19,14 @@ export function ModeSelectorContent({
       <ModeOptionItem
         icon={MessageSquare}
         title="Ask"
-        description="Ask your hacking questions"
+        description="Get answers and security guidance"
         onClick={() => setChatMode("ask")}
         data-testid="mode-ask"
       />
       <ModeOptionItem
         icon={Infinity}
         title="Agent"
-        description="Hack, test, secure anything"
+        description="Run security tasks with tools"
         onClick={onAgentModeClick}
         data-testid="mode-agent"
       />

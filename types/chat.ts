@@ -47,6 +47,7 @@ export const SELECTABLE_MODELS: readonly SelectedModel[] = [
   "hackerai-standard",
   "hackerai-pro",
   "hackerai-max",
+  "subq-savant-1.4",
 ];
 
 // Zen free models (fetched from https://opencode.ai/zen/v1/models)
@@ -84,6 +85,12 @@ export function isZenModel(value: string | null): boolean {
  * `ZEN_FREE_MODELS` approach above.
  */
 export const KIRO_MODEL_PREFIX = "kiro-";
+export const FREE_KIRO_MODEL_IDS = [
+  "claude-sonnet-4.5",
+  "deepseek-3.2",
+  "minimax-m2.1",
+  "qwen3-coder-next",
+] as const;
 
 /**
  * Prefix check rather than an allowlist: the gateway's catalog is dynamic, so
@@ -126,6 +133,12 @@ export function isLovableModel(value: string | null): boolean {
  * `KIRO_MODEL_PREFIX` approach above.
  */
 export const COARENA_MODEL_PREFIX = "coarena-";
+export const FREE_COARENA_MODEL_IDS = [
+  "deepseek-v4-1-flash-1017",
+  "ergo-1-0",
+  "gemini-3-8-flash",
+  "gpt-6-luna",
+] as const;
 
 /**
  * Prefix check rather than an allowlist: CoArena's catalog rotates, so a
@@ -397,7 +410,7 @@ export function normalizeSelectedModelForSubscription(
   model: SelectedModel | null | undefined,
   subscription: SubscriptionTier,
 ): SelectedModel {
-  if (subscription === "free") return "auto";
+  if (subscription === "free" && model !== "subq-savant-1.4") return "auto";
   return model ?? "auto";
 }
 
@@ -405,7 +418,7 @@ export function normalizeSelectedModelOverrideForSubscription(
   model: SelectedModel | null | undefined,
   subscription: SubscriptionTier,
 ): SelectedModel | undefined {
-  if (subscription === "free") return "auto";
+  if (subscription === "free" && model !== "subq-savant-1.4") return "auto";
   return model ?? undefined;
 }
 

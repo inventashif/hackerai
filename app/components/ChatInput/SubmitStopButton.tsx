@@ -9,7 +9,8 @@ import type { ChatStatus } from "@/types";
 import type { ChatMode } from "@/types/chat";
 import type { UploadedFileState } from "@/types/file";
 
-const BASE_BUTTON_CLASSES = "rounded-full p-0 w-8 h-8 min-w-0";
+const BASE_BUTTON_CLASSES =
+  "rounded-full p-0 w-8 h-8 min-w-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:hover:scale-105 motion-safe:active:scale-95";
 
 const FREE_STOP_BUTTON_VARIANT_CLASSES: Record<ChatMode, string> = {
   agent:

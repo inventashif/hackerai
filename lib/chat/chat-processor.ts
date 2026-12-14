@@ -105,6 +105,9 @@ export function selectModel(
     if (subscription === "free") return autoModel;
     return allowedSelectedModel as unknown as ModelName;
   }
+  if (allowedSelectedModel === "subq-savant-1.4") {
+    return allowedSelectedModel as ModelName;
+  }
   if (allowedSelectedModel && isCoarenaModel(allowedSelectedModel)) {
     if (subscription === "free") return autoModel;
     return allowedSelectedModel as unknown as ModelName;

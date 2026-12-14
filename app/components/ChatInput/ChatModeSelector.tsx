@@ -38,7 +38,7 @@ export function ChatModeSelector({ className }: ChatModeSelectorProps) {
     ) {
       setSandboxPreference(defaultLocalSandboxPreference);
     }
-    if (selectedModel !== "auto") {
+    if (selectedModel !== "auto" && selectedModel !== "subq-savant-1.4") {
       setSelectedModel("auto");
     }
     setAgentUpgradeDialogOpen(false);
