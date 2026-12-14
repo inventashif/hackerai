@@ -21,13 +21,17 @@ In the paired composer or panel, enter `browser status` to renew the connection.
 
 ## Sharing modes
 
-Use a separate test profile. Extract the archive from the signed-in browser page and load it in Chrome. When upgrading, replace the extracted files and reload the existing extension. The panel connects to the current web chat. It starts in Ask mode, even after an earlier session allowed reuse.
+Use a separate test profile. Extract the archive from the signed-in browser page and load it in Chrome. When upgrading, replace the extracted files and reload the existing extension. The panel connects to the current web chat. A chat change ends Full access, and remembered approvals never carry to another chat.
 
-- Ask for approval shows the exact outgoing message.
-- Approve for me requires review for page text, files, OCR and edited excerpts. Unchanged selections and structure summaries can accompany a user-initiated send directly.
-- Full access requires confirmation in the connected chat. It keeps checked excerpts available for subsequent sends. Choose Revoke and clear excerpts to return to Ask. Closing the connection or changing chat resets the grant. Chrome cannot verify that the profile is dedicated to testing.
+- Ask for approval confirms each browser action and each outgoing message.
+- Approve for me runs read-only browser tools with the question. Actions and sensitive reads are confirmed once; tick **Always allow** to stop being asked for that action in this chat. Remembered approvals are capped and can be reset in settings.
+- Full access is confirmed once per chat after the separate-profile acknowledgement. Browser tools and included excerpts then run without asking until **Revoke**, a disconnect or expiry (30 days). Chrome cannot verify that the profile is dedicated to testing.
 - Local only disconnects chat and disables sending. Open a PDF, DOCX, Markdown, JSON, CSV or text file locally. The panel reads up to 8 MB per file, 40 PDF pages and 16,000 characters per excerpt. DOCX import reads the main document body. For image-only pages use Screen OCR or open a supported image.
 
-The extension reads visible content on request from the active tab. It has no cookie, debugger, history or unrestricted host permission. Review excerpts before sending. Automatic masking can miss personal information. Revoke clears local excerpts, and messages already sent remain in the chat.
+## Browser tools and debugging
 
-Run `corepack pnpm run browser:build` and `node scripts/verify-inventashif-panel.mjs` to verify the packaged sharing workflow with a simulated connection. Test real pairing separately.
+**Enable debugging** asks Chrome once for the optional `debugger` permission, which Chrome shows on a yellow infobar while attached. The panel then offers console messages, network activity with per-request detail, DOM HTML, page source, JavaScript source list, local/session storage with JWT decoding, cookies, and screenshots. Click, type, scroll and navigate run through the same permission model. Everything is captured locally in bounded buffers; only what you choose to share is sent to the chat. **Stop debugging** or Chrome's infobar detaches the session.
+
+The extension reads visible content on request from the active tab. Outside an attached debugging session it has no cookie, history or unrestricted host access. Review excerpts before sending. Automatic masking can miss personal information. Revoke clears local excerpts, and messages already sent remain in the chat.
+
+Run `corepack pnpm run browser:build` and `node scripts/verify-inventashif-panel.mjs` to verify the packaged permission, approval and command flow with a simulated connection. Test real pairing and live debugging separately in a test profile.

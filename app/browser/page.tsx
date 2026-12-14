@@ -191,17 +191,21 @@ export default function BrowserConnections() {
               </summary>
               <ul className="mt-3 space-y-2 text-muted-foreground">
                 <li>
-                  <b>Ask for approval</b> shows the exact message before
-                  sending.
+                  <b>Ask for approval</b> confirms each action and each outgoing
+                  message.
                 </li>
                 <li>
-                  <b>Approve for me</b> skips review for unchanged selections
-                  and structure summaries. Files, page text and OCR still
-                  require review.
+                  <b>Approve for me</b> runs read-only browser tools with your
+                  question. Actions and sensitive reads are confirmed once, and
+                  you can tick <b>Always allow</b> so that action is never asked
+                  again in this chat. Unchanged selections and structure
+                  summaries need no review; files, page text and OCR do.
                 </li>
                 <li>
-                  <b>Full access</b> reuses checked excerpts in this chat after
-                  confirmation. Revoke access in the panel to clear them.
+                  <b>Full access</b> is confirmed once per chat in the panel,
+                  after a separate-test-profile acknowledgement. Browser tools
+                  and excerpts then run without asking until you revoke access,
+                  disconnect or the grant expires. A chat change ends it.
                 </li>
               </ul>
             </details>

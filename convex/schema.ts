@@ -131,10 +131,17 @@ export default defineSchema({
     chat_id: v.string(),
     call_id: v.string(),
     kind: v.optional(
-      v.union(v.literal("open_youtube"), v.literal("open_link")),
+      v.union(
+        v.literal("open_youtube"),
+        v.literal("open_link"),
+        v.literal("agent"),
+      ),
     ),
+    operation: v.optional(v.string()),
+    payload: v.optional(v.string()),
     destination: v.optional(v.string()),
     dispatched: v.optional(v.boolean()),
+    mode: v.optional(v.string()),
     state: v.union(
       v.literal("queued"),
       v.literal("claimed"),

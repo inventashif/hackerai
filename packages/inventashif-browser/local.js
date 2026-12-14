@@ -29,8 +29,10 @@ export function minimize(text, privacy = "private") {
   return safe;
 }
 
-async function activeTab() {
-  const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
+async function activeTab(id) {
+  const tab = id
+    ? await chrome.tabs.get(id)
+    : (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
   if (
     !tab?.id ||
     !tab.url?.startsWith("https://") ||
@@ -41,6 +43,28 @@ async function activeTab() {
       "Choose an HTTPS page outside Inventashif and click the extension icon there.",
     );
   return tab;
+}
+
+// Run the read-only page helper in a specific tab. The helper refuses form
+// values, hidden content and page-defined code.
+export async function readTab(tabId, kind, query = "") {
+  const tab = await activeTab(tabId);
+  const [frame] = await chrome.scripting
+    .executeScript({
+      target: { tabId: tab.id },
+      func: readPage,
+      args: [kind, query, LIMIT, tab.url],
+    })
+    .catch(() => {
+      throw Error("Click the Inventashif icon on this page to grant access.");
+    });
+  if (!frame?.result)
+    throw Error(
+      kind === "find"
+        ? "No visible match."
+        : "No readable text. Select text on the page and try again.",
+    );
+  return frame.result;
 }
 
 // This function runs in Chrome's isolated world. No page-defined code,
@@ -122,23 +146,7 @@ function readPage(kind, query, limit, expected) {
 }
 
 export async function fromPage(kind, query = "") {
-  const tab = await activeTab();
-  const [frame] = await chrome.scripting
-    .executeScript({
-      target: { tabId: tab.id },
-      func: readPage,
-      args: [kind, query, LIMIT, tab.url],
-    })
-    .catch(() => {
-      throw Error("Click the Inventashif icon on this page to grant access.");
-    });
-  if (!frame?.result)
-    throw Error(
-      kind === "find"
-        ? "No visible match."
-        : "No readable text. Select text on the page and try again.",
-    );
-  return frame.result;
+  return readTab(undefined, kind, query);
 }
 
 async function recognize(image) {

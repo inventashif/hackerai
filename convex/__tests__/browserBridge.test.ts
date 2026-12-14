@@ -219,6 +219,81 @@ describe("browser bridge lifecycle and authorization", () => {
       (await run("deviceCommand", { ...approval, commandId: next })).allowed,
     ).toBe(false);
   });
+  it("runs agent browser actions automatically only under Full access", async () => {
+    const tokenHash = "b".repeat(64);
+    const request = {
+      kind: "agent",
+      operation: "read_dom",
+      payload: JSON.stringify({ which: "html" }),
+    };
+    const commandId = await enqueue(request);
+    // Full access is recorded from the panel's mode on poll.
+    await run("poll", { tokenHash, enabled: true, mode: "task" });
+    const { command } = await run("poll", {
+      tokenHash,
+      enabled: true,
+      mode: "task",
+    });
+    expect(command.operation).toBe("read_dom");
+    expect(command.payload).toBe(request.payload);
+    const action = { tokenHash, commandId };
+    expect(
+      (await run("deviceCommand", { ...action, action: "dispatch" })).allowed,
+    ).toBe(true);
+    expect(
+      (await run("deviceCommand", { ...action, action: "dispatch" })).allowed,
+    ).toBe(false);
+    await run("deviceCommand", {
+      ...action,
+      action: "result",
+      result: "<html></html>",
+    });
+    expect(
+      (await run("commandStatus", { userId: "owner", commandId })).result,
+    ).toBe("<html></html>");
+  });
+  it("requires an explicit approval before an agent action outside Full access", async () => {
+    const tokenHash = "b".repeat(64);
+    const commandId = await enqueue({
+      kind: "agent",
+      operation: "click",
+      payload: JSON.stringify({ target: "#login" }),
+    });
+    await run("poll", { tokenHash, enabled: true, mode: "ask" });
+    await run("poll", { tokenHash, enabled: true, mode: "ask" });
+    const action = { tokenHash, commandId };
+    // No destination: the user has not approved it in the panel.
+    expect(
+      (await run("deviceCommand", { ...action, action: "dispatch" })).allowed,
+    ).toBe(false);
+    // The panel sends "approved" only after the user allows that exact action.
+    expect(
+      (
+        await run("deviceCommand", {
+          ...action,
+          action: "dispatch",
+          destination: "approved",
+        })
+      ).allowed,
+    ).toBe(true);
+  });
+  it("rejects malformed or oversized agent operations", async () => {
+    await expect(enqueue({ kind: "agent" })).rejects.toThrow("Invalid");
+    await expect(
+      enqueue({
+        kind: "agent",
+        operation: "read_dom",
+        payload: "x".repeat(24001),
+      }),
+    ).rejects.toThrow("Invalid");
+    await expect(
+      enqueue({
+        kind: "agent",
+        operation: "read_dom",
+        destination: "https://example.com",
+      }),
+    ).rejects.toThrow("Only a link");
+  });
   it("rejects wrong tokens and cross-owner devices, status and revocation", async () => {
     await expect(
       run("poll", { tokenHash: "wrong", enabled: true }),

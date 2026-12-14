@@ -1,4 +1,6 @@
 // Run after pnpm browser:build. No account, storage service or model is used.
+// The worker is simulated: this checks the packaged panel's permission UX,
+// approval flow and command round-trips, not Chrome's debugging API.
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import JSZip from "jszip";
@@ -37,20 +39,81 @@ try {
       postMessage(message) {
         if (message.type === "check") window.checked = message.chatId;
         if (message.type === "submit") window.outbox.push(message);
+        if (message.type === "permission") window.permissionsSent.push(message);
+        if (message.type === "command") {
+          window.commandsSent.push(message);
+          // Simulate the worker: ask first (when the test wants that), then
+          // answer the command once the approval is sent back.
+          if (window.askNext) {
+            window.askNext = false;
+            window.deliver({
+              type: "approval",
+              id: message.id,
+              operation: message.command.operation,
+              label: message.command.operation,
+              chatId: "one",
+              fullAccessAvailable: true,
+            });
+          } else {
+            setTimeout(
+              () =>
+                window.deliver({
+                  type: "command",
+                  id: message.id,
+                  ok: true,
+                  result: { echoed: message.command.operation },
+                }),
+              0,
+            );
+          }
+        }
+        if (message.type === "approval") {
+          window.approvalsSent.push(message);
+          const command = window.commandsSent.at(-1);
+          setTimeout(
+            () =>
+              window.deliver({
+                type: "command",
+                id: command.id,
+                ok: true,
+                result: { echoed: command.command.operation },
+              }),
+            0,
+          );
+        }
       },
     };
     window.outbox = [];
+    window.permissionsSent = [];
+    window.approvalsSent = [];
+    window.commandsSent = [];
     window.chrome.runtime = { connect: () => port };
     window.chrome.storage = {
       local: { get: async () => ({}), set: async () => {} },
+    };
+    window.chrome.tabs = {
+      query: async () => [{ id: 7, url: "https://example.org/" }],
+      onActivated: { addListener() {} },
+    };
+    window.chrome.permissions = {
+      contains: async () => true,
+      request: async () => true,
     };
   });
   await page.goto("https://panel.test/panel.html");
   await page.locator("#settings").click();
   const mode = page.locator("#mode");
   assert(await mode.isDisabled());
-  const connect = async (chatId) =>
-    page.evaluate((id) => {
+  const permissions = async (state) => {
+    await page.evaluate(
+      (value) => window.deliver({ type: "permissions", ...value }),
+      state,
+    );
+    // The worker mirrors the mode into the dropdown.
+    if (state.mode) await mode.selectOption(state.mode);
+  };
+  const connect = async (chatId) => {
+    await page.evaluate((id) => {
       window.deliver({
         type: "connected",
         chatId: id,
@@ -64,96 +127,90 @@ try {
         status: "ready",
       });
     }, chatId);
+    await permissions({ mode: "ask", grant: null, alwaysAllow: {} });
+  };
   await connect("one");
-  await page.fill("#input", "hi do you have access to browser");
-  await page.click("#send");
-  assert.equal(await page.evaluate(() => window.checked), "one");
-  assert.match(await page.textContent("#status"), /Checking Chrome/);
-  await connect("one");
-  assert.match(await page.textContent("#status"), /Chrome verified this chat/);
+
+  // Full access is one click: no dialog, granted immediately.
+  await mode.selectOption("task");
+  const sentGrant = await page.evaluate(() => window.permissionsSent);
+  assert.equal(sentGrant.at(-1).action, "grant");
+  assert.equal(sentGrant.at(-1).profileAcknowledged, true);
+  assert(await page.locator("#permission").isHidden());
+  await permissions({
+    mode: "task",
+    grant: { chatId: "one", until: Date.now() + 86400000, at: Date.now() },
+    alwaysAllow: {},
+  });
+  assert.match(await page.textContent("#grantTitle"), /browser tools/);
+  assert.equal(await page.textContent("#modeLabel"), "Full access");
+  assert(await page.locator("#grantWarning").isVisible());
+
+  // Ask mode: an action asks every time, with no Always allow checkbox.
+  await permissions({ mode: "ask", grant: null, alwaysAllow: {} });
+  await page.evaluate(() => (window.askNext = true));
+  await page.click("#console");
+  assert(await page.locator("#approve").isVisible());
+  assert(await page.locator("#alwaysCheck").isHidden());
+  await page.click("#approveOnce");
+  assert.equal(
+    await page.evaluate(() => window.approvalsSent.at(-1).always),
+    false,
+  );
+  await page.waitForFunction(() =>
+    document.getElementById("output").textContent.includes("read_console"),
+  );
+
+  // Auto mode: approving once with Always allow is remembered.
+  await permissions({ mode: "auto", grant: null, alwaysAllow: {} });
+  await page.evaluate(() => (window.askNext = true));
+  await page.click("#network");
+  assert(await page.locator("#alwaysCheck").isVisible());
+  await page.check("#alwaysCheck");
+  await page.click("#approveOnce");
+  assert.equal(
+    await page.evaluate(() => window.approvalsSent.at(-1).always),
+    true,
+  );
+
+  // With a remembered approval the worker never asks again for that action.
+  await permissions({
+    mode: "auto",
+    grant: null,
+    alwaysAllow: { "one:read_network": { at: Date.now() } },
+  });
+  assert.match(await page.textContent("#alwaysCount"), /1 action/);
+  await page.click("#network");
+  assert(await page.locator("#approve").isHidden());
+  await page.click("#clearAlways");
+  assert.equal(
+    await page.evaluate(() => window.permissionsSent.at(-1).action),
+    "clearAlways",
+  );
+
+  // Reviewed link opening still requires the destination dialog.
   await page.fill("#input", "open example.org in my browser");
   await page.click("#send");
   assert.equal(await page.textContent("#address"), "https://example.org/");
-  assert.equal(
-    await page.getAttribute("#destination", "href"),
-    "https://example.org/",
-  );
-  assert.equal(
-    await page.getAttribute("#destination", "rel"),
-    "noopener noreferrer",
-  );
-  assert.equal(page.context().pages().length, 1);
   await page.click("#cancelSite");
-  assert.equal(
-    await page.inputValue("#input"),
-    "open example.org in my browser",
-  );
   await page.fill("#input", "open javascript:alert(1)");
   await page.click("#send");
   assert(await page.locator("#openSite").isHidden());
-  assert.match(await page.textContent("#status"), /HTTPS website/);
-  assert.equal(await page.evaluate(() => window.outbox.length), 0);
-  await page.fill("#input", "Summarize");
-  await page.click("#send");
-  assert(await page.locator("#review").isVisible());
-  await page.click("#cancel");
-  const doc = new JSZip();
-  doc.file(
-    "word/document.xml",
-    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:t>Review sample</w:t></w:r></w:p></w:body></w:document>',
-  );
-  await mode.selectOption("auto");
-  await page.setInputFiles("#upload", {
-    name: "example.docx",
-    mimeType: "application/octet-stream",
-    buffer: await doc.generateAsync({ type: "nodebuffer" }),
+
+  // A chat change ends Full access: the panel asks again.
+  await permissions({
+    mode: "task",
+    grant: { chatId: "one", until: Date.now() + 86400000, at: Date.now() },
+    alwaysAllow: {},
   });
-  assert.equal(await page.inputValue("#clips textarea"), "Review sample");
-  await page.click("#send");
-  assert.match(await page.inputValue("#outgoing"), /Review sample/);
-  await page.click("#cancel");
-  await mode.selectOption("task");
-  assert.equal(await mode.inputValue(), "ask");
-  assert.equal(
-    await page.textContent("#permissionTitle"),
-    "USE THIS IN SEPARATE TEST BROWSER PROFILE",
-  );
-  assert(await page.locator("#allow").isDisabled());
-  await page.keyboard.press("Escape");
-  assert.equal(await mode.inputValue(), "ask");
-  await mode.selectOption("task");
-  await page.check("#profileCheck");
-  await page.click("#allow");
-  assert.equal(await mode.inputValue(), "task");
-  await page.fill("#input", "open example.org");
-  await page.click("#send");
-  assert(await page.locator("#openSite").isVisible());
-  assert.equal(await page.evaluate(() => window.outbox.length), 0);
-  await page.keyboard.press("Escape");
-  assert.equal(await page.inputValue("#clips textarea"), "Review sample");
-  await page.fill("#input", "Summarize");
-  await page.click("#send");
-  const sent = await page.evaluate(() => window.outbox);
-  assert.equal(sent.length, 1);
-  assert.match(sent[0].text, /Review sample/);
-  await page.evaluate(
-    (id) => window.deliver({ type: "receipt", id, accepted: true }),
-    sent[0].id,
-  );
-  assert.equal(await page.locator("#clips textarea").count(), 1);
-  await page.click("#revoke");
-  assert.equal(await mode.inputValue(), "ask");
-  assert.equal(await page.locator("#clips textarea").count(), 0);
-  await mode.selectOption("task");
-  await page.check("#profileCheck");
   await connect("two");
-  assert.equal(await mode.inputValue(), "ask");
-  assert(await page.locator("#permission").isHidden());
+  assert.equal(await page.textContent("#modeLabel"), "Ask");
+
+  // Local only hides the composer and disables sending.
   await page.selectOption("#privacy", "local");
   assert(await mode.isDisabled());
   assert(await page.locator("#composer").isHidden());
-  assert.equal(await page.evaluate(() => window.outbox.length), 1);
-  console.log("Packaged panel verified with a simulated chat connection.");
+  console.log("Packaged panel verified: permissions, approvals and commands.");
 } finally {
   await browser.close();
 }

@@ -17,6 +17,7 @@ const schema = z.discriminatedUnion("action", [
     background: z.boolean().optional(),
     youtube: z.boolean().optional(),
     reviewedNavigation: z.boolean().optional(),
+    mode: z.enum(["ask", "auto", "task", "local"]).optional(),
   }),
   z.object({
     action: z.literal("dispatch"),
@@ -54,6 +55,7 @@ export async function POST(request: Request) {
           background: !!body.background,
           youtube: !!body.youtube,
           reviewedNavigation: !!body.reviewedNavigation,
+          mode: body.mode,
         }),
       );
     return browserResponse(

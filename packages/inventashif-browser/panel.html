@@ -42,10 +42,14 @@
     </header>
     <main>
       <section hidden id="grant" aria-label="Active sharing permission">
-        <strong>Full access · attached content</strong>
-        <p>
-          Included excerpts stay attached until you remove them or end this chat
-          connection.
+        <strong id="grantTitle">Full access · browser tools</strong>
+        <p id="grantNote">
+          Included excerpts and browser tools stay attached until you revoke
+          them or end this chat connection.
+        </p>
+        <p id="grantWarning" hidden>
+          USE THIS IN SEPARATE TEST BROWSER PROFILE. Chrome cannot verify your
+          profile.
         </p>
         <button id="revoke">Revoke and clear excerpts</button>
       </section>
@@ -59,6 +63,8 @@
             <option value="task">Full access · this chat</option>
           </select>
         </label>
+        <p id="alwaysCount"></p>
+        <button id="clearAlways" hidden>Reset remembered approvals</button>
         <label
           >Privacy
           <select id="privacy">
@@ -135,6 +141,29 @@
         </p>
         <div id="clips"></div>
       </section>
+      <section id="tools" aria-label="Browser tools">
+        <div class="row">
+          <h2>Browser tools</h2>
+          <button class="flat" id="detach" hidden>Stop debugging</button>
+        </div>
+        <p id="debugState">Debugging is off. Enable it to inspect this tab.</p>
+        <div class="tools">
+          <button id="attach">Enable debugging</button>
+          <button id="console">Console log</button>
+          <button id="network">Network activity</button>
+          <button id="dom">DOM · HTML</button>
+          <button id="source">Page source</button>
+          <button id="scripts">JS sources</button>
+          <button id="storage">Storage · JWT</button>
+          <button id="cookies">Cookies</button>
+          <button id="shot">Screenshot</button>
+        </div>
+        <pre id="output" hidden></pre>
+        <div id="outputActions" hidden>
+          <button class="primary" id="shareOutput">Share with chat</button>
+          <button id="clearOutput">Dismiss</button>
+        </div>
+      </section>
     </main>
     <footer>
       <div id="status" role="status"></div>
@@ -193,6 +222,26 @@
           rel="noopener noreferrer"
           >Open in new tab</a
         >
+      </div>
+    </dialog>
+    <dialog id="approve" aria-labelledby="approveTitle">
+      <div class="eyebrow">Approve or decline one action</div>
+      <h2 id="approveTitle">Allow this browser action?</h2>
+      <p id="approveWhat"></p>
+      <p>
+        This runs only in the tab you selected and only for this chat. Nothing
+        is uploaded unless you share the result.
+      </p>
+      <label
+        ><input type="checkbox" id="alwaysCheck" /> Always allow this action in
+        this chat</label
+      >
+      <button id="grantHere" class="flat" hidden>
+        Enable Full access instead
+      </button>
+      <div class="row">
+        <button id="decline" autofocus>Decline</button>
+        <button class="primary" id="approveOnce">Allow</button>
       </div>
     </dialog>
     <dialog id="review">

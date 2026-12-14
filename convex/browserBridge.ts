@@ -196,8 +196,14 @@ export const enqueue = mutation({
     deviceId: v.id("browser_devices"),
     callId: v.string(),
     kind: v.optional(
-      v.union(v.literal("open_youtube"), v.literal("open_link")),
+      v.union(
+        v.literal("open_youtube"),
+        v.literal("open_link"),
+        v.literal("agent"),
+      ),
     ),
+    operation: v.optional(v.string()),
+    payload: v.optional(v.string()),
     destination: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -231,6 +237,15 @@ export const enqueue = mutation({
       );
     if (args.kind !== "open_link" && args.destination !== undefined)
       throw new ConvexError("Only a link request can specify a destination.");
+    if (
+      args.kind === "agent" &&
+      (!args.operation ||
+        !/^[a-z_]{2,40}$/.test(args.operation) ||
+        (args.payload !== undefined && args.payload.length > 24000))
+    )
+      throw new ConvexError("Invalid browser operation.");
+    if (args.kind !== "agent" && args.operation !== undefined)
+      throw new ConvexError("Only an agent request can specify an operation.");
     const destination =
       args.kind === "open_link"
         ? normalizeDestination(args.destination)
@@ -245,7 +260,8 @@ export const enqueue = mutation({
       if (
         existing.device_id !== device._id ||
         existing.kind !== args.kind ||
-        existing.destination !== destination
+        existing.destination !== destination ||
+        existing.operation !== args.operation
       )
         throw new Error("Conflicting browser command ID");
       return existing._id;
@@ -268,6 +284,8 @@ export const enqueue = mutation({
       chat_id: args.chatId,
       call_id: args.callId,
       ...(args.kind && { kind: args.kind }),
+      ...(args.operation && { operation: args.operation }),
+      ...(args.payload !== undefined && { payload: args.payload }),
       ...(destination && { destination }),
       state: "queued",
       expires_at: Date.now() + 90_000,
@@ -298,6 +316,7 @@ export const poll = mutation({
     background: v.optional(v.boolean()),
     youtube: v.optional(v.boolean()),
     reviewedNavigation: v.optional(v.boolean()),
+    mode: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     validateServiceKey(args.serviceKey);
@@ -334,6 +353,14 @@ export const poll = mutation({
       } else if (command.state === "claimed") claimed = command;
       else if (!next) next = command;
     }
+    // Record the panel's permission mode on the command so dispatch can tell
+    // whether the user already granted Full access for this chat.
+    if (args.mode !== undefined) {
+      for (const command of [claimed, next]) {
+        if (command && command.kind === "agent" && command.mode === undefined)
+          await ctx.db.patch(command._id, { mode: args.mode });
+      }
+    }
     // An open popup can recover the same read request after being closed.
     // Delivery itself never captures or shares any content.
     const request = claimed ?? next;
@@ -344,6 +371,8 @@ export const poll = mutation({
         id: request._id,
         expiresAt: request.expires_at,
         ...(request.kind && { kind: request.kind }),
+        ...(request.operation && { operation: request.operation }),
+        ...(request.payload && { payload: request.payload }),
         ...(request.destination && { destination: request.destination }),
       },
     };
@@ -384,6 +413,19 @@ export const deviceCommand = mutation({
     }
     if (command.state !== "claimed") throw new Error("Command not claimed");
     if (args.action === "dispatch") {
+      if (command.kind === "agent") {
+        // Agent browser actions run automatically only under Full access.
+        // In the other modes the user approves the exact action first, and
+        // the extension sends the approval as the dispatch destination.
+        const fullAccess = command.mode === "task";
+        if (args.destination !== undefined && args.destination !== "approved")
+          return { allowed: false, accepted: false };
+        if (!fullAccess && args.destination !== "approved")
+          return { allowed: false, accepted: false };
+        if (command.dispatched) return { allowed: false, accepted: false };
+        await ctx.db.patch(command._id, { dispatched: true });
+        return { allowed: true, accepted: true };
+      }
       const canOpen =
         command.kind === "open_youtube"
           ? device.youtube && args.destination === undefined
@@ -398,6 +440,7 @@ export const deviceCommand = mutation({
     if (args.action === "result") {
       if (
         command.kind &&
+        command.kind !== "agent" &&
         !args.error &&
         (!command.dispatched || args.result !== "opened")
       )
