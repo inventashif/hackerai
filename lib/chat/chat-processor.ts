@@ -7,7 +7,10 @@ import {
 } from "@/types";
 import { isAgentMode } from "@/lib/utils/mode-helpers";
 import { UIMessage } from "ai";
-import { processMessageFiles } from "@/lib/utils/file-transform-utils";
+import {
+  inlineImageUrlsForDataUriProvider,
+  processMessageFiles,
+} from "@/lib/utils/file-transform-utils";
 import {
   getMaxFilesLimitForMode,
   isSupportedImageMediaType,
@@ -787,15 +790,19 @@ export async function processChatMessages({
 
   // Strip originalContent from file edit outputs (large data not needed by model)
   const cleanedMessages = stripOriginalContentFromMessages(sanitizedMessages);
+  const providerMessages =
+    selectedModel === "subq-savant-1.4"
+      ? await inlineImageUrlsForDataUriProvider(cleanedMessages)
+      : cleanedMessages;
 
   // Check moderation for the last user message
   const moderationResult = await getModerationResult(
-    cleanedMessages,
+    providerMessages,
     subscription !== "free",
   );
 
   return {
-    processedMessages: cleanedMessages,
+    processedMessages: providerMessages,
     selectedModel,
     sandboxFiles,
     platformAuthorized: moderationResult.shouldUncensorResponse,

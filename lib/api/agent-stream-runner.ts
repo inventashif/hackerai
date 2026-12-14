@@ -66,6 +66,7 @@ import {
   uiMessagesContainImageViewResult,
 } from "@/lib/chat/multimodal-tool-result-recovery";
 import { isAnthropicModel, isDeepSeekModel } from "@/lib/ai/providers";
+import { hasUnparsedToolCall } from "@/lib/chat/unparsed-tool-call";
 import { MAX_OUTPUT_TOKENS } from "@/lib/ai/output-limits";
 import { ptySessionManager } from "@/lib/ai/tools/utils/pty-session-manager";
 import { getMaxTokensForSubscription } from "@/lib/token-utils";
@@ -1508,6 +1509,23 @@ export async function createAgentStream(
     onFinish: async (finishResult) => {
       ctx.onModelStreamFinish?.();
       const { finishReason, usage, response } = finishResult;
+      const finishSteps = finishResult.steps as
+        Array<{ text?: string; toolCalls?: unknown[] }> | undefined;
+      const lastStep = finishSteps?.at(-1);
+      const unparsedToolCall =
+        finishReason === "stop" &&
+        (lastStep?.toolCalls?.length ?? 0) === 0 &&
+        hasUnparsedToolCall(lastStep?.text ?? finishResult.text ?? "");
+      if (unparsedToolCall) {
+        console.warn("[agent-stream] unparsed provider tool call", {
+          event: "unparsed_provider_tool_call",
+          chatId: ctx.chatId,
+          endpoint: ctx.endpoint,
+          mode: ctx.mode,
+          modelName,
+          responseModel: response?.modelId,
+        });
+      }
       const hardReason = ctx.getHardTimeoutReason();
       if (
         hardReason === null &&
@@ -1546,6 +1564,8 @@ export async function createAgentStream(
         state.streamFinishReason = BUDGET_EXHAUSTION_FINISH_REASON;
       } else if (state.stoppedDueToPostSummarizationIncomplete) {
         state.streamFinishReason = POST_SUMMARIZATION_INCOMPLETE_FINISH_REASON;
+      } else if (unparsedToolCall) {
+        state.streamFinishReason = "unparsed-tool-call";
       } else {
         state.streamFinishReason = finishReason;
       }

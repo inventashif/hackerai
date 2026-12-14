@@ -1017,6 +1017,69 @@ export const processMessageFiles = async (
   };
 };
 
+/** SubQ accepts inline image data but rejects remote image URLs in chat history. */
+export const inlineImageUrlsForDataUriProvider = async (
+  messages: UIMessage[],
+): Promise<UIMessage[]> => {
+  const updated = messages.map((message) => ({
+    ...message,
+    parts: [...(message.parts ?? [])],
+  }));
+  const cache = new Map<string, Promise<string | null>>();
+  const tasks: Promise<void>[] = [];
+
+  updated.forEach((message) => {
+    message.parts.forEach((part, index) => {
+      if (part.type !== "file" || !isImageMediaType(part.mediaType)) return;
+      const url = part.url;
+      if (typeof url !== "string" || url.startsWith("data:image/")) return;
+
+      const fileId = (part as { fileId?: unknown }).fileId;
+      if (typeof fileId !== "string" || !/^https:\/\//i.test(url)) {
+        message.parts[index] = {
+          type: "text",
+          text: invalidImageOmittedText(part.filename),
+        };
+        return;
+      }
+
+      let inline = cache.get(url);
+      if (!inline) {
+        inline = (async () => {
+          try {
+            const response = await fetch(url, {
+              signal: AbortSignal.timeout(30_000),
+            });
+            if (!response.ok) return null;
+            const bytes = await readResponseBytesWithLimit(
+              response,
+              MAX_IMAGE_SIZE,
+            );
+            if (!bytes) return null;
+            const validated = validateImageBytes(bytes, part.mediaType);
+            if (!validated.valid) return null;
+            return `data:${validated.mediaType};base64,${Buffer.from(bytes).toString("base64")}`;
+          } catch {
+            return null;
+          }
+        })();
+        cache.set(url, inline);
+      }
+
+      tasks.push(
+        inline.then((dataUrl) => {
+          message.parts[index] = dataUrl
+            ? { ...part, url: dataUrl }
+            : { type: "text", text: invalidImageOmittedText(part.filename) };
+        }),
+      );
+    });
+  });
+
+  await Promise.all(tasks);
+  return updated;
+};
+
 const filterNonMediaFileIds = (
   messages: UIMessage[],
   fileIds: Id<"files">[],

@@ -28,7 +28,8 @@ export type AgentAutoContinueStopSource =
   | "post_summarization_incomplete"
   | "context_limit_finish_reason"
   | "output_limit_finish_reason"
-  | "tool_calls_finish_reason";
+  | "tool_calls_finish_reason"
+  | "unparsed_tool_call";
 
 /**
  * Returns why a completed Agent turn should signal the connected client to
@@ -71,6 +72,7 @@ export function getAgentAutoContinueStopSource(state: {
   if (state.finishReason === OUTPUT_LIMIT_FINISH_REASON) {
     return "output_limit_finish_reason";
   }
+  if (state.finishReason === "unparsed-tool-call") return "unparsed_tool_call";
   if (state.finishReason === "tool-calls") return "tool_calls_finish_reason";
   return null;
 }

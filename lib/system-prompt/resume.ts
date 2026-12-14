@@ -4,7 +4,13 @@ import {
 } from "@/lib/chat/stop-conditions";
 
 export const getResumeSection = (finishReason?: string): string => {
-  if (finishReason === "tool-calls") {
+  if (finishReason === "unparsed-tool-call") {
+    return `<resume_context>
+Your previous response contained raw DSML tool-call markup, which was not executed. \
+Continue the original task from the latest saved progress. Use the available structured tool calls \
+instead of writing tool-call syntax in your response. Do not assume the attempted call ran or repeat completed work.
+</resume_context>`;
+  } else if (finishReason === "tool-calls") {
     return `<resume_context>
 Your previous response was interrupted during tool calls before completing the user's original request. \
 The last user message in the conversation history contains the original task you were working on. \

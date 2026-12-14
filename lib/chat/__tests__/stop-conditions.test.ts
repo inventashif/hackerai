@@ -285,6 +285,11 @@ describe("getAgentAutoContinueStopSource", () => {
       overrides: { finishReason: "tool-calls" },
       expected: "tool_calls_finish_reason",
     },
+    {
+      scenario: "provider emitted an unparsed tool call",
+      overrides: { finishReason: "unparsed-tool-call" },
+      expected: "unparsed_tool_call",
+    },
   ])("returns the stop source for $scenario", ({ overrides, expected }) => {
     expect(getAgentAutoContinueStopSource({ ...baseState, ...overrides })).toBe(
       expected,

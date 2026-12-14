@@ -1,4 +1,7 @@
-import { processMessageFiles } from "../file-transform-utils";
+import {
+  inlineImageUrlsForDataUriProvider,
+  processMessageFiles,
+} from "../file-transform-utils";
 
 jest.mock("server-only", () => ({}));
 const mockConvexAction = jest.fn();
@@ -60,6 +63,64 @@ const streamBody = (...chunks: Uint8Array[]) => ({
           : { done: true },
     };
   },
+});
+
+describe("inlineImageUrlsForDataUriProvider", () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it("inlines a stored image so SubQ receives a data URI", async () => {
+    global.fetch = jest.fn(async () =>
+      responseLike({ body: streamBody(VALID_PNG_BYTES) }),
+    ) as typeof fetch;
+    const messages = makeMessage({
+      type: "file",
+      fileId: "stored-image",
+      mediaType: "image/png",
+      url: "https://storage.example/image.png",
+    });
+
+    const result = await inlineImageUrlsForDataUriProvider(messages);
+
+    expect(result[0].parts[1].url).toBe(
+      `data:image/png;base64,${Buffer.from(VALID_PNG_BYTES).toString("base64")}`,
+    );
+    expect(messages[0].parts[1].url).toBe("https://storage.example/image.png");
+  });
+
+  it("omits an image if its verified bytes cannot be loaded", async () => {
+    global.fetch = jest.fn(async () =>
+      responseLike({ status: 404 }),
+    ) as typeof fetch;
+    const result = await inlineImageUrlsForDataUriProvider(
+      makeMessage({
+        type: "file",
+        fileId: "stored-image",
+        mediaType: "image/png",
+        url: "https://storage.example/missing.png",
+      }),
+    );
+
+    expect(result[0].parts[1].type).toBe("text");
+    expect(result[0].parts[1].text).toContain("omitted");
+  });
+
+  it("never downloads an image without a stored file ID", async () => {
+    global.fetch = jest.fn() as typeof fetch;
+    const result = await inlineImageUrlsForDataUriProvider(
+      makeMessage({
+        type: "file",
+        mediaType: "image/png",
+        url: "https://untrusted.example/image.png",
+      }),
+    );
+
+    expect(global.fetch).not.toHaveBeenCalled();
+    expect(result[0].parts[1].type).toBe("text");
+  });
 });
 
 const fileUrlInfo = (
