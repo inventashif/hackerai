@@ -2,7 +2,12 @@ import { customProvider } from "ai";
 import { createOpenRouter } from "@openrouter/ai-sdk-provider";
 import { createOpenAI } from "@ai-sdk/openai";
 import { randomBytes } from "node:crypto";
-import type { ChatMode, SelectedModel } from "@/types/chat";
+import {
+  getChatGPTModelSelection,
+  isChatGPTModel,
+  type ChatMode,
+  type SelectedModel,
+} from "@/types/chat";
 import { openrouterAttributionHeaders } from "@/lib/ai/openrouter-attribution";
 import { isOpenCodeZenEnabled } from "@/lib/auth/personal-mode";
 import { createKiroProvider } from "./providers/kiro";
@@ -30,6 +35,10 @@ import {
   lovableModelUsesResponsesApi,
 } from "./providers/lovable-models";
 import { createCoarenaProvider } from "./providers/coarena";
+import {
+  createChatGPTProvider,
+  type ChatGPTProviderConfig,
+} from "@/lib/chatgpt/provider";
 import {
   COARENA_DEFAULT_CUTOFF,
   COARENA_MODEL_KEYS,
@@ -539,6 +548,9 @@ export const modelDisplayNames: Record<ModelName, string> &
 export const getModelDisplayName = (modelName: ModelName): string => {
   if (modelName === SUBQ_MODEL_KEY) return "SubQ Savant 1.4";
   if (modelDisplayNames[modelName]) return modelDisplayNames[modelName];
+  if (isChatGPTModel(modelName)) {
+    return `${getChatGPTModelSelection(modelName)?.modelId} (ChatGPT)`;
+  }
   // Gateway-only Kiro models absent from the static catalog get a derived label.
   if (isKiroModelKey(modelName)) return getKiroModelName(modelName);
   // Gateway-only Lovable models absent from the static catalog get a derived label.
@@ -570,6 +582,7 @@ export const getModelCutoffDate = (
   if (isKiroModelKey(modelName)) return KIRO_DEFAULT_CUTOFF;
   if (isLovableModelKey(modelName)) return LOVABLE_DEFAULT_CUTOFF;
   if (isCoarenaModelKey(modelName)) return COARENA_DEFAULT_CUTOFF;
+  if (isChatGPTModel(modelName)) return undefined;
   return modelCutoffDates[modelName];
 };
 
@@ -638,6 +651,7 @@ export function supportsMultimodalToolResults(modelName?: string): boolean {
   const normalized = modelName.toLowerCase();
 
   return (
+    isChatGPTModel(modelName) ||
     isKimiModel(normalized) ||
     isGrokModel(normalized) ||
     isAnthropicModel(normalized) ||
@@ -684,6 +698,9 @@ export function resolveTierToProviderKey(
   if (typeof tier === "string" && isCustomModelKey(tier)) {
     return tier as ModelName;
   }
+  if (isChatGPTModel(tier)) {
+    return tier as ModelName;
+  }
   switch (tier) {
     case "hackerai-standard":
       return "model-deepseek-v4-flash-0731";
@@ -726,6 +743,11 @@ export const myProvider = {
     if (isCoarenaModelKey(modelId)) {
       return coarenaFactory(modelId);
     }
+    if (isChatGPTModel(modelId)) {
+      throw new Error(
+        `ChatGPT model "${modelId}" needs a connected account for this request. Select it again from the model picker.`,
+      );
+    }
     // Custom provider models need the requesting user's saved config, which
     // the shared module-level provider never has. They only resolve through
     // a request-scoped provider built by `createTrackedProvider(config)`.
@@ -749,13 +771,29 @@ export type { CustomProviderConfig };
  * key delegates to the shared provider. The per-request client is never
  * shared across requests.
  */
-export const createTrackedProvider = (customConfig?: CustomProviderConfig) => {
-  if (!customConfig) return myProvider;
-  const customFactory = createCustomOpenAIProvider(customConfig);
+export const createTrackedProvider = (
+  customConfig?: CustomProviderConfig,
+  chatGPTConfig?: ChatGPTProviderConfig,
+) => {
+  if (!customConfig && !chatGPTConfig) return myProvider;
+  const customFactory = customConfig
+    ? createCustomOpenAIProvider(customConfig)
+    : undefined;
+  const chatGPTFactory = chatGPTConfig
+    ? createChatGPTProvider(chatGPTConfig)
+    : undefined;
   return {
     ...myProvider,
     languageModel: (modelId: string) => {
-      if (isCustomModelKey(modelId)) {
+      if (isChatGPTModel(modelId)) {
+        if (!chatGPTFactory) {
+          throw new Error(
+            "A connected ChatGPT account is required. Reopen the model picker and select the model again.",
+          );
+        }
+        return chatGPTFactory(modelId);
+      }
+      if (isCustomModelKey(modelId) && customFactory) {
         return customFactory(modelId);
       }
       return myProvider.languageModel(modelId);

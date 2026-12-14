@@ -117,7 +117,11 @@ import {
 } from "@/lib/utils/stream-cancellation";
 import { v4 as uuidv4 } from "uuid";
 import { processChatMessages, selectModel } from "@/lib/chat/chat-processor";
-import { isCustomModel } from "@/types/chat";
+import {
+  getChatGPTModelSelection,
+  isChatGPTModel,
+  isCustomModel,
+} from "@/types/chat";
 import { cacheAuxiliaryVisionDescription } from "@/lib/utils/file-transform-utils";
 import {
   createAuxiliaryVisionFailoverController,
@@ -131,6 +135,7 @@ import {
   shouldUseUpdateOnlyForAbortedSave,
 } from "@/lib/chat/abort-persistence";
 import { createTrackedProvider } from "@/lib/ai/providers";
+import { isPersonalMode } from "@/lib/auth/personal-mode";
 import {
   getSandboxUploadFailureMetadata,
   getSandboxUploadUserMessage,
@@ -1059,8 +1064,25 @@ export const createChatHandler = () => {
             const customProviderConfig = isCustomModel(selectedModel)
               ? await getCustomProviderConfigForRequest(userId)
               : null;
+            const chatGPTSelection = isChatGPTModel(selectedModel)
+              ? getChatGPTModelSelection(selectedModel)
+              : null;
+            if (
+              chatGPTSelection &&
+              (!isPersonalMode() ||
+                process.env.NEXT_PUBLIC_CHATGPT_VM !== "true" ||
+                (process.env.VERCEL && !process.env.CHATGPT_VM_URL))
+            ) {
+              throw new ChatSDKError(
+                "bad_request:api",
+                "ChatGPT plan models are only available on the connected personal deployment.",
+              );
+            }
             const trackedProvider = createTrackedProvider(
               customProviderConfig ?? undefined,
+              chatGPTSelection
+                ? { owner: userId, accountId: chatGPTSelection.accountId }
+                : undefined,
             );
 
             let currentSystemPrompt = browserOnly

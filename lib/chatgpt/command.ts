@@ -9,6 +9,12 @@ export const command = z.discriminatedUnion("action", [
   z.object({ action: z.literal("disconnect"), id }),
   z.object({ action: z.literal("models"), id }),
   z.object({
+    action: z.literal("agent"),
+    id,
+    model: z.string().min(1).max(160),
+    request: z.record(z.string(), z.unknown()),
+  }),
+  z.object({
     action: z.literal("chat"),
     id,
     model: z.string().min(1).max(160),

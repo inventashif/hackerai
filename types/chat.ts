@@ -162,6 +162,52 @@ export function isCoarenaModel(value: string | null): boolean {
 export const CUSTOM_MODEL_PREFIX = "custom-";
 
 /**
+ * Dynamic models made available through a connected ChatGPT plan account.
+ * The account id is included so a chat keeps using the account selected when
+ * the model was chosen, even if another account is activated later.
+ */
+export const CHATGPT_MODEL_PREFIX = "chatgpt:";
+
+export type ChatGPTModelSelection = {
+  accountId: string;
+  modelId: string;
+};
+
+export function getChatGPTModelSelection(
+  value: string | null,
+): ChatGPTModelSelection | null {
+  if (!value?.startsWith(CHATGPT_MODEL_PREFIX)) return null;
+  const separator = value.indexOf(":", CHATGPT_MODEL_PREFIX.length);
+  if (separator < 0) return null;
+  const accountId = value.slice(CHATGPT_MODEL_PREFIX.length, separator);
+  const encodedModelId = value.slice(separator + 1);
+  if (
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      accountId,
+    ) ||
+    !encodedModelId
+  ) {
+    return null;
+  }
+  try {
+    const modelId = decodeURIComponent(encodedModelId);
+    return modelId.length > 0 && modelId.length <= 160
+      ? { accountId, modelId }
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+export function isChatGPTModel(value: string | null): boolean {
+  return getChatGPTModelSelection(value) !== null;
+}
+
+export function toChatGPTModelKey(accountId: string, modelId: string): string {
+  return `${CHATGPT_MODEL_PREFIX}${accountId}:${encodeURIComponent(modelId)}`;
+}
+
+/**
  * Prefix check rather than an allowlist: the user's endpoint catalog is
  * dynamic, so a new model there should not require a code change here. The
  * server still resolves the concrete model, and unknown ids fail at request
@@ -263,7 +309,8 @@ export function coerceSelectedModel(
     isKiroModel(value) ||
     isLovableModel(value) ||
     isCoarenaModel(value) ||
-    isCustomModel(value)
+    isCustomModel(value) ||
+    isChatGPTModel(value)
   ) {
     return value as SelectedModel;
   }
@@ -284,7 +331,8 @@ export function isSelectedModel(value: string | null): value is SelectedModel {
       isKiroModel(value) ||
       isLovableModel(value) ||
       isCoarenaModel(value) ||
-      isCustomModel(value))
+      isCustomModel(value) ||
+      isChatGPTModel(value))
   );
 }
 

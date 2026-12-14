@@ -2,6 +2,9 @@
 // tokens stay in this process. The public app signs individual commands.
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
+import { Readable } from "node:stream";
+import { pipeline } from "node:stream/promises";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { ChatGPTAccounts } from "./accounts";
 import { command } from "./command";
@@ -47,7 +50,7 @@ createServer(async (req, res) => {
     let size = 0;
     for await (const chunk of req) {
       size += chunk.length;
-      if (size > 4_000_000) return deny(413);
+      if (size > 16_000_000) return deny(413);
       data.push(chunk);
     }
     const bytes = Buffer.concat(data);
@@ -71,9 +74,32 @@ createServer(async (req, res) => {
       action.data,
       controller.signal,
     );
+    if (reply.headers.get("content-type")?.includes("text/event-stream")) {
+      const headers: Record<string, string> = {
+        "Content-Type": "text/event-stream; charset=utf-8",
+        "Cache-Control": "private, no-store",
+      };
+      const requestId = reply.headers.get("x-request-id");
+      if (requestId) headers["x-request-id"] = requestId;
+      res.writeHead(reply.status, headers);
+      if (!reply.body) {
+        res.end();
+        return;
+      }
+      await pipeline(
+        Readable.fromWeb(reply.body as unknown as NodeReadableStream),
+        res,
+      );
+      return;
+    }
     const result = await reply.text();
+    const contentType = reply.headers.get("content-type");
+    if (contentType) res.setHeader("Content-Type", contentType);
+    const requestId = reply.headers.get("x-request-id");
+    if (requestId) res.setHeader("x-request-id", requestId);
     res.writeHead(reply.status).end(result);
   } catch {
-    deny();
+    if (res.headersSent) res.destroy();
+    else deny();
   }
 }).listen(14854, "127.0.0.1");

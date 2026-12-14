@@ -1,8 +1,7 @@
-import { homedir } from "node:os";
-import { join } from "node:path";
 import { NextRequest } from "next/server";
 import { command } from "@/lib/chatgpt/command";
 import { handleCommand } from "@/lib/chatgpt/handle";
+import { getChatGPTAccounts } from "@/lib/chatgpt/runtime";
 
 import { isPersonalMode, PERSONAL_COOKIE_NAME } from "@/lib/auth/personal-mode";
 import {
@@ -10,15 +9,11 @@ import {
   verifyPersonalSessionToken,
 } from "@/lib/auth/personal-jwt";
 import { sameOrigin } from "@/lib/auth/login-security";
-import { ChatGPTAccounts } from "@/lib/chatgpt/accounts";
 
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
 const json = (data: unknown, status = 200) =>
   Response.json(data, { headers, status });
-const vm = globalThis as typeof globalThis & {
-  inventashifChatGPT?: ChatGPTAccounts;
-};
 export const maxDuration = 150;
 
 export async function POST(request: NextRequest) {
@@ -63,14 +58,30 @@ export async function POST(request: NextRequest) {
         },
         body: data,
       });
-      if (!reply.headers.get("content-type")?.includes("application/json"))
+      const contentType = reply.headers.get("content-type") ?? "";
+      if (
+        body.action === "agent" &&
+        contentType.includes("text/event-stream")
+      ) {
+        const responseHeaders = new Headers(headers);
+        responseHeaders.set("Content-Type", "text/event-stream; charset=utf-8");
+        const requestId = reply.headers.get("x-request-id");
+        if (requestId) responseHeaders.set("x-request-id", requestId);
+        return new Response(reply.body, {
+          status: reply.status,
+          headers: responseHeaders,
+        });
+      }
+      if (!contentType.includes("application/json"))
         throw new Error("Unexpected VM response");
       return json(await reply.json(), reply.status);
     }
-    const accounts = (vm.inventashifChatGPT ??= new ChatGPTAccounts(
-      join(homedir(), ".config", "inventashif", "chatgpt"),
-    ));
-    return await handleCommand(accounts, owner, body, request.signal);
+    return await handleCommand(
+      getChatGPTAccounts(),
+      owner,
+      body,
+      request.signal,
+    );
   } catch {
     return json(
       {

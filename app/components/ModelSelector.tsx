@@ -66,7 +66,14 @@ import {
   getDefaultModelForMode,
   type ModelOption,
 } from "./ModelSelector/constants";
-import { isCoarenaModel, isCustomModel, isKiroModel } from "@/types/chat";
+import {
+  getChatGPTModelSelection,
+  isChatGPTModel,
+  isCoarenaModel,
+  isCustomModel,
+  isKiroModel,
+  toChatGPTModelKey,
+} from "@/types/chat";
 
 // ── Kiro models (fetched from the local Kiro Gateway via /api/kiro/status) ──
 function useKiroModels(open: boolean, enabled: boolean) {
@@ -790,7 +797,7 @@ const ModelOptionList = ({
         {showChatGPT && (
           <section className="mt-1 border-t pt-2" aria-label="OpenAI models">
             <div className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground">
-              OPENAI · TEMPORARY TEXT CHAT
+              OPENAI · CHATGPT PLAN
             </div>
             {!catalog ? (
               <p
@@ -800,28 +807,43 @@ const ModelOptionList = ({
                 Loading ChatGPT models…
               </p>
             ) : catalog.account && chatGPTModels.length ? (
-              chatGPTModels.map((model) => (
+              <>
+                {chatGPTModels.map((model) => {
+                  const option: ModelOption = {
+                    id: toChatGPTModelKey(catalog.account!.id, model.slug),
+                    label: model.name,
+                    description: "Use your connected ChatGPT plan in Agent",
+                    poweredBy: model.slug,
+                  };
+                  return (
+                    <div key={model.slug}>
+                      <ModelOptionButton
+                        option={option}
+                        isSelected={value === option.id}
+                        isLocked={false}
+                        isPending={false}
+                        subscription={subscription}
+                        onSelect={onSelect}
+                        mobile={mobile}
+                      />
+                    </div>
+                  );
+                })}
                 <button
-                  key={model.slug}
                   type="button"
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring"
-                  onClick={() => {
-                    if (catalog.account)
-                      onTextChat({
-                        id: catalog.account.id,
-                        label: catalog.account.label,
-                        models: catalog.models,
-                        model: model.slug,
-                      });
-                  }}
+                  className="w-full rounded-lg px-2.5 py-2 text-left text-xs text-link hover:bg-muted"
+                  onClick={() =>
+                    onTextChat({
+                      id: catalog.account!.id,
+                      label: catalog.account!.label,
+                      models: catalog.models,
+                      model: chatGPTModels[0].slug,
+                    })
+                  }
                 >
-                  {model.name}
-                  <ChevronRight
-                    className="size-4 text-muted-foreground"
-                    aria-hidden
-                  />
+                  Open temporary text chat
                 </button>
-              ))
+              </>
             ) : (
               <>
                 {catalog.error && (
@@ -1016,6 +1038,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
   const isKiroSelected = isKiroModel(displayValue);
   const isCoarenaSelected = isCoarenaModel(displayValue);
   const isCustomSelected = isCustomModel(displayValue);
+  const isChatGPTSelected = isChatGPTModel(displayValue);
   const isAuto =
     displayValue === "auto" &&
     !isKiroSelected &&
@@ -1068,12 +1091,21 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     (opt) => opt.id === effectiveValue,
   );
   const selectedFromSubq = subqModels?.find((opt) => opt.id === effectiveValue);
+  const selectedChatGPTModel =
+    getChatGPTModelSelection(effectiveValue)?.modelId;
   const selected =
     selectedFromTier ??
     selectedFromKiro ??
     selectedFromCoarena ??
     selectedFromCustom ??
     selectedFromSubq ??
+    (isChatGPTSelected && selectedChatGPTModel
+      ? {
+          id: effectiveValue,
+          label: `${selectedChatGPTModel} (ChatGPT)`,
+          poweredBy: selectedChatGPTModel,
+        }
+      : undefined) ??
     (effectiveValue === "subq-savant-1.4"
       ? { id: effectiveValue, label: "SubQ Savant 1.4" }
       : undefined) ??

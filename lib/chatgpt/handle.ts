@@ -91,7 +91,7 @@ function providerFailure(
 }
 
 const modelEntry = z.object({
-  slug: z.string().min(1),
+  slug: z.string().min(1).max(160),
   display_name: z.string().nullish(),
   visibility: z.literal("list"),
 });
@@ -103,6 +103,32 @@ export async function handleCommand(
   signal: AbortSignal,
 ) {
   try {
+    if (body.action === "agent") {
+      const access = await accounts.run(() =>
+        accounts.accessConnected(body.id),
+      );
+      if (body.request.model !== body.model)
+        return providerFailure(400, "invalid_request_error", "model");
+      const upstream = await fetch(baseURL + "/responses", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + access,
+          "Content-Type": "application/json",
+          Accept: "text/event-stream",
+        },
+        body: JSON.stringify({
+          ...body.request,
+          model: body.model,
+          store: false,
+          stream: true,
+        }),
+        cache: "no-store",
+        redirect: "error",
+        signal,
+      });
+      return upstream;
+    }
+
     if (body.action === "models" || body.action === "chat") {
       const access = await accounts.run(() => accounts.access(body.id));
       if (body.action === "models") {
@@ -231,7 +257,11 @@ export async function handleCommand(
         error.param,
         error.requestID,
       );
-    if (body.action === "chat" || body.action === "models")
+    if (
+      body.action === "agent" ||
+      body.action === "chat" ||
+      body.action === "models"
+    )
       return providerFailure();
     return json(
       {

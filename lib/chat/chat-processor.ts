@@ -23,6 +23,7 @@ import {
 } from "@/lib/ai/providers";
 import {
   isCoarenaModel,
+  isChatGPTModel,
   isCustomModel,
   isKiroModel,
   isLovableModel,
@@ -112,6 +113,10 @@ export function selectModel(
     return allowedSelectedModel as ModelName;
   }
   if (allowedSelectedModel && isCoarenaModel(allowedSelectedModel)) {
+    if (subscription === "free") return autoModel;
+    return allowedSelectedModel as unknown as ModelName;
+  }
+  if (allowedSelectedModel && isChatGPTModel(allowedSelectedModel)) {
     if (subscription === "free") return autoModel;
     return allowedSelectedModel as unknown as ModelName;
   }

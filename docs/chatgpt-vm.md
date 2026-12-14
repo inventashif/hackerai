@@ -1,9 +1,11 @@
 # ChatGPT accounts on a personal VM
 
-This option adds **Settings → OpenAI Accounts** and a temporary text chat.
-Choose an account there. The main model picker also lists the active account’s models under OpenAI. Selecting one opens an isolated text chat. The main chat, Agent mode
-and background jobs continue using their existing providers. No OpenAI API
-key or OpenCode credentials are needed for the account panel.
+This option adds **Settings → OpenAI Accounts** and connects the account's
+ChatGPT plan to the normal model picker. Choose an account there, then select
+one of its OpenAI models in Agent mode to analyze reports with the same Agent
+tools and streaming flow as other models. The separate temporary text chat is
+still available from the model picker. No OpenAI API key or OpenCode
+credentials are needed.
 
 ## Connect an account
 
@@ -27,8 +29,10 @@ ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:14855:127.0.0.1:14855 user@host
    original settings tab within five minutes. If your browser blocked the
    new tab, select **Open sign-in link**. If the callback cannot connect, check
    the SSH tunnel, cancel the pending sign-in, and start again.
-3. Confirm **Active · Plan connected**, choose a model and send a short
-   message. This consumes your account's available ChatGPT allowance.
+3. Confirm **Active · Plan connected**, choose an OpenAI model from the main
+   model picker, switch to Agent mode, then attach or reference a report and
+   ask for analysis. Agent prompts and tool results go to the selected account
+   through the private VM. This uses your account's available ChatGPT allowance.
 4. Repeat with **Add ChatGPT account**. Use **Switch** to change accounts.
    Check that the active label changes, the model list reloads and the
    previous text chat clears. Stop the SSH tunnel with Ctrl+C after login.
@@ -78,8 +82,9 @@ uses `~/.config/inventashif/chatgpt/accounts.json`. Access and refresh tokens
 exist only in the VM process's memory. A restart requires signing in again for each saved
 account. The selected account is shared across your private owner sessions.
 
-Text chats are temporary. Each turn sends the conversation to OpenAI.
-Closing settings clears the chat. The server requests `store: false`.
+Temporary text chats clear when the chat panel closes. Agent turns use the
+normal chat history and tool flow. Both request `store: false` from OpenAI,
+and the Agent relay streams Responses API output through the VM.
 See [OpenAI’s account guide](https://developers.openai.com/siwc/token-sharing-open-source/profiles-and-sessions)
 and [plan usage controls](https://chatgpt.com/settings/usage).
 

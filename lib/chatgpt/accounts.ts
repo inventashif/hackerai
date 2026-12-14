@@ -307,6 +307,12 @@ export class ChatGPTAccounts {
   }
 
   async activate(id: string) {
+    const session = await this.connectedSession(id);
+    this.active = id;
+    return session;
+  }
+
+  private async connectedSession(id: string) {
     const account = this.account(id);
     let session = this.sessions.get(id);
     if (!session) throw new AccountError("Sign in to this account first.");
@@ -321,14 +327,17 @@ export class ChatGPTAccounts {
       session = sessionFrom(tokens, session);
       this.sessions.set(id, session);
     }
-    this.active = id;
     return session;
   }
 
   async access(id: string) {
     if (this.active !== id)
       throw new AccountError("The selected account changed. Reopen settings.");
-    const session = await this.activate(id);
+    return this.accessConnected(id);
+  }
+
+  async accessConnected(id: string) {
+    const session = await this.connectedSession(id);
     if (!session.permitted)
       throw new AccountError("Enable ChatGPT plan usage when signing in.");
     return session.access;

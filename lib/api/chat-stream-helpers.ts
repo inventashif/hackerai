@@ -61,6 +61,7 @@ import {
 } from "@/lib/extra-usage";
 import { systemPrompt } from "@/lib/system-prompt";
 import { isAgentMode } from "@/lib/utils/mode-helpers";
+import { isChatGPTModel } from "@/types/chat";
 
 /**
  * Check if messages contain file attachments
@@ -658,6 +659,7 @@ export function getRetryFallbackModel(
   modelName: ModelName,
   _mode: ChatMode,
 ): ModelName {
+  if (isChatGPTModel(modelName)) return modelName;
   if (modelName === "model-deepseek-v4-flash-0731") {
     return "model-deepseek-v4-pro-0813";
   }
@@ -709,6 +711,7 @@ export function getContentFilterRetryModel(
   mode: ChatMode,
   servedModel?: string,
 ): ModelName {
+  if (isChatGPTModel(modelName)) return modelName;
   const preferredFallback = getRetryFallbackModel(modelName, mode);
   if (!servedModel) return preferredFallback;
 
