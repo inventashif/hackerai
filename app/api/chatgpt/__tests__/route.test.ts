@@ -84,13 +84,18 @@ it("returns only visible model labels and IDs", async () => {
       models: [
         { visibility: "list", slug: "one", display_name: "One" },
         { visibility: "hide", slug: "two", display_name: "Two" },
+        { visibility: "list", slug: "three", display_name: null },
+        { visibility: "hide" },
       ],
     }),
   );
   const response = await send({ action: "models", id });
   expect(response.headers.get("cache-control")).toContain("no-store");
   expect(await response.json()).toEqual({
-    models: [{ slug: "one", name: "One" }],
+    models: [
+      { slug: "one", name: "One" },
+      { slug: "three", name: "three" },
+    ],
   });
 });
 
@@ -116,8 +121,12 @@ it("sends a text-only turn and waits for response.completed", async () => {
     tools: [{}],
   });
   expect(await result.json()).toEqual({ text: "Hi" });
+  expect(new Headers(api.mock.calls[0][1].headers).get("accept")).toBe(
+    "text/event-stream",
+  );
   expect(JSON.parse(api.mock.calls[0][1].body)).toEqual({
     model: "one",
+    instructions: expect.any(String),
     input,
     stream: true,
     store: false,
@@ -140,3 +149,69 @@ it("forwards only a signed command to the configured VM without the owner cookie
   });
   expect(api.mock.calls[0][1].body).toBe('{"action":"status"}');
 });
+
+it("handles completed text without preceding deltas", async () => {
+  const event = {
+    type: "response.completed",
+    response: {
+      output: [
+        { type: "message", content: [{ type: "output_text", text: "Hi" }] },
+      ],
+    },
+  };
+  global.fetch = jest.fn().mockResolvedValue(
+    new Response("data: " + JSON.stringify(event) + "\n\n", {
+      headers: { "content-type": "text/event-stream" },
+    }),
+  );
+  const response = await send({
+    action: "chat",
+    id,
+    model: "one",
+    input: [{ role: "user", content: "hi" }],
+  });
+  expect(await response.json()).toEqual({ text: "Hi" });
+});
+
+it.each([
+  [401, "subscription_sharing_invalid_user"],
+  [403, "subscription_sharing_user_not_eligible"],
+  [400, "subscription_sharing_unsupported_capability"],
+  [429, "subscription_sharing_usage_limit_exceeded"],
+  [503, "subscription_sharing_usage_unavailable"],
+])(
+  "reports OpenAI status %i without leaking the request",
+  async (status, code) => {
+    const log = jest.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      global.fetch = jest.fn().mockResolvedValue(
+        Response.json(
+          { error: { code, param: "model", message: "sensitive message" } },
+          {
+            status: Number(status),
+            headers: { "x-request-id": "req_example" },
+          },
+        ),
+      );
+      const response = await send({
+        action: "chat",
+        id,
+        model: "one",
+        input: [{ role: "user", content: "sensitive message" }],
+      });
+      expect(response.status).toBe(status);
+      const data = await response.json();
+      expect(data).toMatchObject({
+        providerStatus: status,
+        code,
+        requestId: "req_example",
+      });
+      expect(JSON.stringify([log.mock.calls, data])).not.toMatch(
+        /sensitive message|test-access/,
+      );
+      expect(global.fetch).toHaveBeenCalledTimes(1);
+    } finally {
+      log.mockRestore();
+    }
+  },
+);

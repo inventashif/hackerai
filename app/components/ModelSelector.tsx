@@ -54,6 +54,11 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { redirectToPricing } from "@/app/hooks/usePricingDialog";
 import { openSettingsDialog } from "@/lib/utils/settings-dialog";
 
+import {
+  TextChat,
+  useChatGPTChoices,
+  type ChatGPTSelection,
+} from "./ChatGPTTextChat";
 import { CostIndicator } from "./ModelSelector/CostIndicator";
 import {
   ASK_MODEL_OPTIONS,
@@ -477,6 +482,7 @@ function readFavorites(key: string | null): string[] {
 
 const ModelOptionList = ({
   options: allOptions,
+  onTextChat,
   value,
   isAuto,
   isFreeUser,
@@ -496,6 +502,7 @@ const ModelOptionList = ({
   subqModels: allSubq,
 }: {
   options: ModelOption[];
+  onTextChat: (selection: ChatGPTSelection) => void;
   value: SelectedModel;
   isAuto: boolean;
   isFreeUser: boolean;
@@ -551,12 +558,31 @@ const ModelOptionList = ({
   const kiroModels = filter("Kiro", allKiro);
   const coarenaModels = filter("CoArena", allCoarena);
   const customModels = filter("Custom provider", allCustom);
+  const chatGPTEnabled =
+    process.env.NEXT_PUBLIC_CHATGPT_VM === "true" &&
+    process.env.NEXT_PUBLIC_PERSONAL_MODE === "true";
+  const catalog = useChatGPTChoices(chatGPTEnabled);
+  const chatGPTModels =
+    catalog?.models.filter(({ name, slug }) =>
+      words.every((word) =>
+        ("openai chatgpt codex " + name + " " + slug)
+          .toLowerCase()
+          .includes(word),
+      ),
+    ) ?? [];
+  const showChatGPT =
+    chatGPTEnabled &&
+    !favoritesOnly &&
+    (chatGPTModels.length > 0 ||
+      (!catalog?.models.length &&
+        words.every((word) => "openai chatgpt codex gpt".includes(word))));
   const showAuto =
     !isFreeUser &&
     "auto".includes(query) &&
     (!favoritesOnly || favorites.includes("auto"));
   const showUpgrade = isFreeUser && !query && !favoritesOnly;
   const noMatches =
+    !showChatGPT &&
     !showAuto &&
     ![options, subqModels, kiroModels, coarenaModels, customModels].some(
       (group) => group.length,
@@ -760,6 +786,65 @@ const ModelOptionList = ({
             </Tooltip>
           );
         })}
+
+        {showChatGPT && (
+          <section className="mt-1 border-t pt-2" aria-label="OpenAI models">
+            <div className="px-2 pb-1 text-[11px] font-semibold tracking-wide text-muted-foreground">
+              OPENAI · TEMPORARY TEXT CHAT
+            </div>
+            {!catalog ? (
+              <p
+                role="status"
+                className="px-2 py-2 text-xs text-muted-foreground"
+              >
+                Loading ChatGPT models…
+              </p>
+            ) : catalog.account && chatGPTModels.length ? (
+              chatGPTModels.map((model) => (
+                <button
+                  key={model.slug}
+                  type="button"
+                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2.5 text-left text-sm hover:bg-muted focus-visible:ring-1 focus-visible:ring-ring"
+                  onClick={() => {
+                    if (catalog.account)
+                      onTextChat({
+                        id: catalog.account.id,
+                        label: catalog.account.label,
+                        models: catalog.models,
+                        model: model.slug,
+                      });
+                  }}
+                >
+                  {model.name}
+                  <ChevronRight
+                    className="size-4 text-muted-foreground"
+                    aria-hidden
+                  />
+                </button>
+              ))
+            ) : (
+              <>
+                {catalog.error && (
+                  <p className="px-2 text-xs text-muted-foreground">
+                    {catalog.error}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  className="w-full rounded-lg px-2.5 py-2.5 text-left text-sm text-link hover:bg-muted"
+                  onClick={() => {
+                    onClose();
+                    openSettingsDialog("OpenAI Accounts");
+                  }}
+                >
+                  {catalog.account || catalog.error
+                    ? "Manage OpenAI accounts"
+                    : "Connect ChatGPT"}
+                </button>
+              </>
+            )}
+          </section>
+        )}
 
         {subqModels && subqModels.length > 0 ? (
           <>
@@ -1103,6 +1188,33 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     </Button>
   );
 
+  const [textChat, setTextChat] = useState<ChatGPTSelection | null>(null);
+  const openTextChat = (selection: ChatGPTSelection) => {
+    setOpen(false);
+    setTextChat(selection);
+  };
+  const textChatDialog = textChat && (
+    <Dialog
+      open
+      onOpenChange={(visible) => {
+        if (!visible) setTextChat(null);
+      }}
+    >
+      <DialogContent
+        className="ph-no-capture ph-mask max-h-[85dvh] w-[min(95vw,38rem)] overflow-y-auto rounded-2xl p-5"
+        data-ph-no-capture
+      >
+        <DialogHeader>
+          <DialogTitle>ChatGPT</DialogTitle>
+          <DialogDescription className="break-all">
+            {textChat.label}
+          </DialogDescription>
+        </DialogHeader>
+        <TextChat id={textChat.id} selection={textChat} />
+      </DialogContent>
+    </Dialog>
+  );
+
   const maxAccessDialog = (
     <Dialog open={maxAccessDialogOpen} onOpenChange={setMaxAccessDialogOpen}>
       <DialogContent className="w-[calc(100%-2rem)] max-w-sm rounded-2xl p-5">
@@ -1163,6 +1275,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
               </SheetDescription>
             </SheetHeader>
             <ModelOptionList
+              onTextChat={openTextChat}
               options={options}
               value={displayValue}
               isAuto={isAuto}
@@ -1184,6 +1297,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
             />
           </SheetContent>
         </Sheet>
+        {textChatDialog}
         {maxAccessDialog}
       </>
     );
@@ -1199,6 +1313,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
           collisionPadding={12}
         >
           <ModelOptionList
+            onTextChat={openTextChat}
             options={options}
             value={displayValue}
             isAuto={isAuto}
@@ -1219,6 +1334,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
           />
         </PopoverContent>
       </Popover>
+      {textChatDialog}
       {maxAccessDialog}
     </>
   );

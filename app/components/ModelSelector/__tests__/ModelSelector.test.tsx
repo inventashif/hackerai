@@ -430,3 +430,72 @@ describe("ModelSelector", () => {
     expect(maxButton).toHaveAttribute("aria-pressed", "true");
   });
 });
+
+it("opens the selected account model for text only and keeps the main selection", async () => {
+  const previous = process.env;
+  const fetchBefore = global.fetch;
+  process.env = {
+    ...previous,
+    NEXT_PUBLIC_CHATGPT_VM: "true",
+    NEXT_PUBLIC_PERSONAL_MODE: "true",
+  };
+  const sent: unknown[] = [];
+  global.fetch = (async (url, init) => {
+    const body = url === "/api/chatgpt" ? JSON.parse(String(init?.body)) : {};
+    if (body.action === "chat") sent.push(body);
+    return {
+      ok: true,
+      status: 200,
+      headers: new Headers({ "content-type": "application/json" }),
+      json: async () =>
+        url !== "/api/chatgpt"
+          ? {}
+          : {
+              waiting: false,
+              accounts: [
+                {
+                  id: "owner",
+                  label: "Personal",
+                  active: true,
+                  connected: true,
+                  permitted: true,
+                },
+              ],
+              models: [
+                { slug: "one", name: "First" },
+                { slug: "two", name: "Second" },
+              ],
+              text: "Reply from model",
+            },
+    } as Response;
+  }) as typeof fetch;
+  try {
+    mockSubscription = "ultra";
+    mockIsMobile = false;
+    const change = jest.fn();
+    render(<ModelSelector value="auto" onChange={change} mode="ask" />);
+    fireEvent.click(screen.getByRole("button", { name: "Auto" }));
+    fireEvent.change(screen.getByLabelText("Search models"), {
+      target: { value: "OpenAI second" },
+    });
+    fireEvent.click(await screen.findByRole("button", { name: "Second" }));
+    expect(screen.getByLabelText("ChatGPT model")).toHaveValue("two");
+    fireEvent.change(screen.getByLabelText("Message"), {
+      target: { value: "hi" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText("Reply from model")).toBeVisible();
+    expect(sent).toEqual([
+      {
+        action: "chat",
+        id: "owner",
+        model: "two",
+        input: [{ role: "user", content: "hi" }],
+      },
+    ]);
+    expect(change).not.toHaveBeenCalled();
+  } finally {
+    global.fetch = fetchBefore;
+    process.env = previous;
+  }
+});

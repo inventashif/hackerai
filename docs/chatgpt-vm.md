@@ -1,7 +1,7 @@
 # ChatGPT accounts on a personal VM
 
 This option adds **Settings → OpenAI Accounts** and a temporary text chat.
-Choose an account and an available model there. The main chat, Agent mode
+Choose an account there. The main model picker also lists the active account’s models under OpenAI. Selecting one opens an isolated text chat. The main chat, Agent mode
 and background jobs continue using their existing providers. No OpenAI API
 key or OpenCode credentials are needed for the account panel.
 
