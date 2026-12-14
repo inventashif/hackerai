@@ -38,6 +38,7 @@ const GENERATED_TEXT_SAVE_DEBOUNCE_MS = 600;
 export const FileUploadPreview = ({
   uploadedFiles,
   onRemoveFile,
+  onRetryFile,
   onUpdateGeneratedTextFile,
   onShowGeneratedTextInField,
   generatedTextAttachmentsAvailable = true,
@@ -573,6 +574,60 @@ export const FileUploadPreview = ({
               );
             })}
           </div>
+        </div>
+        <div
+          className="max-h-28 overflow-y-auto px-4 text-xs text-muted-foreground"
+          role="status"
+        >
+          {uploadedFiles.map(
+            (entry, index) =>
+              (entry.uploading || entry.error) && (
+                <div
+                  className="flex items-center gap-2 py-1"
+                  key={entry.uploadId ?? index}
+                >
+                  <span className="min-w-0 truncate">
+                    {index + 1}. {entry.file.name}
+                  </span>
+                  <span className="ml-auto shrink-0">
+                    {entry.error
+                      ? entry.unavailable
+                        ? "Reattach file"
+                        : "Failed"
+                      : (entry.uploadStage ?? "Uploading")}
+                  </span>
+                  {entry.error &&
+                    onRetryFile &&
+                    !entry.uploading &&
+                    !entry.fileId &&
+                    !entry.generatedSource &&
+                    !entry.unavailable &&
+                    entry.uploadId &&
+                    entry.storage === "s3" &&
+                    isBrowserFile(entry.file) && (
+                      <button
+                        type="button"
+                        aria-label={`Retry ${entry.file.name}`}
+                        onClick={() => onRetryFile(index)}
+                        className="rounded-lg border px-3 py-2 font-medium text-foreground hover:bg-accent"
+                      >
+                        Retry
+                      </button>
+                    )}
+                </div>
+              ),
+          )}
+          <p>
+            {
+              uploadedFiles.filter((entry) => entry.uploaded && !entry.error)
+                .length
+            }{" "}
+            of {uploadedFiles.length} ready
+            {uploadedFiles.some((entry) => entry.storage !== "local-desktop") &&
+              " · Uploaded files are shared with this task."}
+            {uploadedFiles.some((entry) => entry.storage === "local-desktop") &&
+              " · Local files are available to the desktop sandbox."}
+          </p>
         </div>
       </div>
 

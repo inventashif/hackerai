@@ -7,6 +7,7 @@ import { BrowserComposer } from "./BrowserComposer";
 import { BrowserControl } from "./BrowserControl";
 import { DefaultChatTransport } from "ai";
 import dynamic from "next/dynamic";
+import Link from "next/link";
 import {
   useRef,
   useEffect,
@@ -107,6 +108,7 @@ import {
 } from "../hooks/useAutoContinue";
 import { findLatestTimelineAnchorMessageId } from "./message-timeline-rows";
 import { useLatestRef } from "../hooks/useLatestRef";
+import { ReplyActivity } from "./ReplyActivity";
 import { useDataStreamDispatch } from "./DataStreamProvider";
 import {
   markSidebarTaskVisited,
@@ -117,7 +119,7 @@ import { formatTaskUiCopy } from "@/app/utils/task-ui-copy";
 import { finalizeNewChatRoute } from "./chat-route";
 import { isAgentContinuationTakenError } from "@/lib/chat/auto-continue";
 
-import { HackingSuggestions } from "./HackingSuggestions";
+import { Welcome, TaskStarters } from "./TaskStarters";
 
 const AGENT_LONG_COMPLETION_POLL_DELAY_MS = 15_000;
 const AGENT_LONG_COMPLETION_POLL_INTERVAL_MS = 15_000;
@@ -530,6 +532,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
   const routeChatId = params?.id as string | undefined;
   const router = useRouter();
   const isMobile = useIsMobile();
+  const { user: panelUser } = useAuth();
   const { setDataStream, setIsAutoResuming } = useDataStreamDispatch();
   const {
     isLoading: isConvexAuthLoading,
@@ -1044,7 +1047,8 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
           isExistingChat: isExistingChatRef.current,
         })
       ) {
-        if (browserRequest.current !== chatId) removeDraft("new");
+        if (browserRequest.current !== chatId)
+          removeDraft("new", panelUser?.id);
         setIsExistingChat(true);
       }
     },
@@ -1083,11 +1087,16 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     },
   });
 
+  const [stopState, setStopState] = useState<
+    "pending" | "stopped" | "failed" | null
+  >(null);
   const previousChatStatusRef = useRef<typeof status | null>(null);
   useEffect(() => {
     previousChatStatusRef.current = null;
+    setStopState(null);
   }, [chatId]);
   useEffect(() => {
+    if (status === "submitted") setStopState(null);
     const previousStatus = previousChatStatusRef.current;
     if (previousStatus === status) return;
 
@@ -1373,7 +1382,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
           isExistingChat: isExistingChatRef.current,
         })
       ) {
-        removeDraft("new");
+        removeDraft("new", panelUser?.id);
         setIsExistingChat(true);
       }
     };
@@ -1459,6 +1468,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
   }, [
     activeTriggerRunRef,
     chatId,
+    panelUser?.id,
     isExistingChatRef,
     setIsAutoResuming,
     saveAgentLongPartialSnapshot,
@@ -1493,6 +1503,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     return () => setChatReset(null);
   }, [
     setChatReset,
+    setHasUserDismissedRateLimitWarning,
     setMessages,
     setStreamedTitle,
     setTodos,
@@ -1626,7 +1637,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     if (coerced) {
       setSelectedModel(coerced);
     }
-  }, [chatData, isExistingChat, chatId]);
+  }, [chatData, isExistingChat, chatId, setSelectedModel]);
 
   // Persist picker preferences (model + mode) when the user toggles them.
   // Debounced so quick toggles don't spam Convex; baseline is seeded from the
@@ -1806,13 +1817,13 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
   // Clear queue when navigating to a different chat.
   // Intentionally reads messageQueueRef at cleanup time (latest value).
   useEffect(() => {
+    const queue = messageQueueRef;
     return () => {
-      if (messageQueueRef.current.length > 0) {
+      if (queue.current.length > 0) {
         clearQueue();
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [chatId, clearQueue]);
+  }, [chatId, clearQueue, messageQueueRef]);
 
   // Document-level drag and drop listeners encapsulated in a hook
   useDocumentDragAndDrop({
@@ -1891,7 +1902,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
   // Chat handlers
   const {
     handleSubmit,
-    handleStop,
+    handleStop: stopReply,
     handleRegenerate,
     handleRetry,
     handleEditMessage,
@@ -1916,6 +1927,15 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     },
     resetAutoContinueCount,
   });
+
+  const handleStop = useCallback(async () => {
+    setStopState("pending");
+    const stopped = await stopReply();
+    if (activeChatIdRef.current === chatId && hasManuallyStoppedRef.current) {
+      setStopState(stopped ? "stopped" : "failed");
+    }
+    return stopped;
+  }, [stopReply, chatId]);
 
   const handleScrollToBottom = useCallback(() => {
     scrollToBottom({ force: true });
@@ -1981,7 +2001,6 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
     !canResolveApprovalPresentation;
   const showBottomChatInput =
     (hasMessages || isExistingChat || isMobile) && !isChatNotFound;
-  const { user: panelUser } = useAuth();
   const panel = useBrowserPanel({
     chatId,
     userId: panelUser?.id,
@@ -2084,6 +2103,23 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
           <div className="flex min-h-0 flex-col flex-1 min-w-0">
             {/* Unified Header */}
             <ChatHeader
+              activity={
+                !isChatNotFound && (
+                  <ReplyActivity
+                    key={chatId}
+                    status={status}
+                    loading={isInitialExistingChatLoad}
+                    approval={Boolean(storedAgentApprovalRequest)}
+                    stopState={stopState}
+                    hasActiveStream={Boolean(
+                      chatDataForCurrentChat?.active_stream_id,
+                    )}
+                    finishReason={chatDataForCurrentChat?.finish_reason}
+                    lastRole={messages.at(-1)?.role}
+                    onResume={resumeStream}
+                  />
+                )
+              }
               browserControl={
                 panelUser &&
                 !isMobile && (
@@ -2128,6 +2164,12 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                         This task doesn&apos;t exist or you don&apos;t have
                         permission to view it.
                       </p>
+                      <Link
+                        href="/"
+                        className="mt-5 inline-flex rounded-xl bg-action px-4 py-2 text-sm font-medium text-on-action hover:opacity-90"
+                      >
+                        Return to new task
+                      </Link>
                     </div>
                   </div>
                 </div>
@@ -2174,23 +2216,9 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                 </div>
               ) : (
                 <div className="flex-1 flex flex-col min-h-0">
-                  <div className="flex-1 flex flex-col items-center justify-center px-4 min-h-0">
-                    <div className="w-full max-w-full sm:max-w-[768px] sm:min-w-[390px] flex flex-col items-center">
-                      <div className="text-center">
-                        {panel.connected ? (
-                          <div className="mb-6 space-y-2">
-                            <h1 className="text-2xl font-semibold tracking-tight">
-                              Ask about your browser
-                            </h1>
-                            <p className="text-sm text-muted-foreground">
-                              Select text on another tab and open Inventashif in
-                              Chrome to attach it.
-                            </p>
-                          </div>
-                        ) : (
-                          <HackingSuggestions />
-                        )}
-                      </div>
+                  <div className="welcome-space flex min-h-0 flex-1 flex-col items-center overflow-y-auto px-4 py-5">
+                    <div className="my-auto flex w-full max-w-[768px] shrink-0 flex-col items-center md:pb-[7vh]">
+                      <Welcome browser={panel.connected} />
 
                       {/* Centered input (desktop only) */}
                       {!isMobile && (
@@ -2202,6 +2230,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                               onReconnect={resumeStream}
                               onSendNow={handleSendNow}
                               status={status}
+                              autoFocus={isMobile === false}
                               isCentered={true}
                               hasMessages={hasMessages}
                               isAtBottom={isAtBottom}
@@ -2219,6 +2248,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                           )}
                         </div>
                       )}
+                      {!panel.connected && <TaskStarters />}
                     </div>
                   </div>
 
@@ -2247,6 +2277,7 @@ export const Chat = ({ autoResume }: { autoResume: boolean }) => {
                       onScrollToBottom={handleScrollToBottom}
                       isNewChat={!isExistingChat}
                       chatId={chatId}
+                      autoFocus={isMobile === false}
                       isResolvingInitialState={isApprovalPresentationLoading}
                       rateLimitWarning={
                         rateLimitWarning ? rateLimitWarning : undefined

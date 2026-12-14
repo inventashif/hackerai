@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useEffect, useLayoutEffect, useRef } from "react";
 import TextareaAutosize from "react-textarea-autosize";
 import { useGlobalState } from "@/app/contexts/GlobalState";
@@ -42,6 +43,7 @@ export function ChatInputTextarea({
   placeholder,
   autoFocus = true,
 }: ChatInputTextareaProps) {
+  const draftOwner = useAuth().user?.id;
   const input = useComposerInput();
   const { setInput } = useComposerActions();
   const { subscription } = useGlobalState();
@@ -50,41 +52,44 @@ export function ChatInputTextarea({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const inputRef = useRef(input);
   const prevDraftIdRef = useRef(draftId);
+  const prevOwnerRef = useRef(draftOwner);
   useEffect(() => {
     inputRef.current = input;
   });
 
   // Load draft when draftId changes (chat switch or mount)
   useLayoutEffect(() => {
+    const sameOwner = prevOwnerRef.current === draftOwner;
+    prevOwnerRef.current = draftOwner;
     const prevDraftId = prevDraftIdRef.current;
     prevDraftIdRef.current = draftId;
 
     // When a new chat gets its real ID after the first response, preserve any
     // text the user typed during streaming rather than wiping it.
-    if (prevDraftId === "new" && draftId !== "new") {
+    if (sameOwner && prevDraftId === "new" && draftId !== "new") {
       if (inputRef.current.trim()) {
-        upsertDraft(draftId, inputRef.current);
+        upsertDraft(draftId, inputRef.current, undefined, draftOwner);
       }
       return;
     }
 
-    const content = getDraftContentById(draftId);
+    const content = getDraftContentById(draftId, draftOwner);
     setInput(content || "");
-  }, [draftId, setInput]);
+  }, [draftOwner, draftId, setInput]);
 
   // Auto-save draft as user types with 500ms debounce
   useEffect(() => {
     const handle = window.setTimeout(() => {
       if (input.trim()) {
-        upsertDraft(draftId, input);
-      } else if (hasDraftAttachmentsById(draftId)) {
-        upsertDraft(draftId, "");
+        upsertDraft(draftId, input, undefined, draftOwner);
+      } else if (hasDraftAttachmentsById(draftId, draftOwner)) {
+        upsertDraft(draftId, "", undefined, draftOwner);
       } else {
-        removeDraft(draftId);
+        removeDraft(draftId, draftOwner);
       }
     }, 500);
     return () => window.clearTimeout(handle);
-  }, [input, draftId]);
+  }, [draftOwner, input, draftId]);
 
   // Handle paste events for file uploads and token validation
   useEffect(() => {
@@ -166,6 +171,9 @@ export function ChatInputTextarea({
   return (
     <div className="overflow-y-auto pl-4 pr-2">
       <TextareaAutosize
+        id="inventashif-message"
+        name="message"
+        autoComplete="off"
         aria-label="Message"
         ref={textareaRef}
         value={input}
@@ -174,7 +182,7 @@ export function ChatInputTextarea({
           placeholder !== undefined
             ? placeholder
             : chatMode === "agent"
-              ? "Do anything"
+              ? "Describe a task or attach a file…"
               : "Ask, learn, brainstorm"
         }
         className="flex rounded-md border-input focus-visible:outline-none focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 overflow-hidden flex-1 bg-transparent p-0 pt-[1px] border-0 focus-visible:ring-0 focus-visible:ring-offset-0 w-full placeholder:text-muted-foreground text-base shadow-none resize-none min-h-[28px]"
@@ -183,7 +191,12 @@ export function ChatInputTextarea({
         disabled={disabled}
         data-testid="chat-input"
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          if (
+            e.key === "Enter" &&
+            !e.shiftKey &&
+            !e.nativeEvent.isComposing &&
+            e.nativeEvent.keyCode !== 229
+          ) {
             e.preventDefault();
             onEnterSubmit(e);
           }

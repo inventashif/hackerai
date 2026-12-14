@@ -182,7 +182,7 @@ export function SharedChatView({ shareId }: SharedChatViewProps) {
       // Save the user's typed input as a draft for the new chat
       // so it appears in the textarea when they land on the new chat page
       if (input.trim()) {
-        upsertDraft(newChatId, input);
+        upsertDraft(newChatId, input, undefined, user?.id);
         // Signal the chat page to auto-send the draft message
         sessionStorage.setItem("autoSendChatId", newChatId);
       }

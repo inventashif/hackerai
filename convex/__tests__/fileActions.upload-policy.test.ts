@@ -381,6 +381,69 @@ describe("fileActions saveFile upload policy", () => {
     expect(ctx.runMutation).not.toHaveBeenCalled();
   });
 
+  it.each(["ask", "agent"] as const)(
+    "stores page text for a small %s PDF and releases parser resources",
+    async (mode) => {
+      const { saveFile } = await import("../fileActions");
+      const { getDocument } = await import("pdfjs-serverless");
+      const ctx = makeCtx();
+      const destroy = jest.fn();
+      const cleanup = jest.fn();
+      (getDocument as jest.Mock).mockReturnValue({
+        destroy,
+        promise: Promise.resolve({
+          numPages: 2,
+          getPage: async (n: number) => ({
+            cleanup,
+            getTextContent: async () => ({
+              items: [{ str: "River " + n, hasEOL: true }],
+            }),
+          }),
+        }),
+      });
+      global.fetch = jest.fn(async () => ({
+        ok: true,
+        blob: async () => ({ arrayBuffer: async () => new ArrayBuffer(3) }),
+      })) as any;
+      await saveFile.handler(ctx, {
+        s3Key: "users/user123/file.pdf",
+        name: "file.pdf",
+        mediaType: "application/pdf",
+        size: 1024,
+        mode,
+      });
+      expect(ctx.runMutation).toHaveBeenCalledWith(
+        "internal.fileStorage.saveFileToDb",
+        expect.objectContaining({ content: "River 1\n\nRiver 2" }),
+      );
+      expect(cleanup).toHaveBeenCalledTimes(2);
+      expect(destroy).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it("removes a broken Word upload instead of accepting binary data as plain text", async () => {
+    const { saveFile } = await import("../fileActions");
+    const ctx = makeCtx();
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      blob: async () => ({
+        type: "text/plain",
+        arrayBuffer: async () => new TextEncoder().encode("invalid").buffer,
+      }),
+    })) as any;
+    await expect(
+      saveFile.handler(ctx, {
+        s3Key: "users/user123/broken.docx",
+        name: "broken.DOCX",
+        mediaType: "application/octet-stream",
+        size: 1024,
+        mode: "ask",
+      }),
+    ).rejects.toMatchObject({ data: { code: "DOCUMENT_INVALID" } });
+    expect(ctx.runMutation).not.toHaveBeenCalled();
+    expect(ctx.scheduler.runAfter).toHaveBeenCalled();
+  });
+
   it("accepts oversized Agent files as sandbox-only metadata without parsing", async () => {
     const { saveFile } = await import("../fileActions");
     const ctx = makeCtx();

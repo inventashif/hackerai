@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import React, { useEffect, useId, useState, useRef } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { ConvexError } from "convex/values";
@@ -124,6 +125,7 @@ const ChatItem: React.FC<ChatItemProps> = ({
   isAwaitingApproval = false,
   lastRunFinishedAt,
 }) => {
+  const draftOwner = useAuth().user?.id;
   const taskTitle = formatTaskTitle(title);
   const router = useRouter();
   const pathname = usePathname();
@@ -284,7 +286,7 @@ const ChatItem: React.FC<ChatItemProps> = ({
       }
 
       // Remove draft from localStorage immediately after successful deletion
-      removeDraft(id);
+      removeDraft(id, draftOwner);
 
       // If we're deleting the currently active chat, navigate to home
       if (isCurrentlyActive) {
@@ -308,7 +310,7 @@ const ChatItem: React.FC<ChatItemProps> = ({
         errorMessage.includes("Task not found")
       ) {
         // Even if chat not found in DB, still clean up draft
-        removeDraft(id);
+        removeDraft(id, draftOwner);
         if (isCurrentlyActive) {
           initializeNewChat();
           router.push("/");
@@ -462,7 +464,7 @@ const ChatItem: React.FC<ChatItemProps> = ({
       ref={setDraggableNodeRef}
       className={`group relative flex w-full cursor-pointer select-none items-center rounded-lg py-2 pe-0.5 ${rowStartPaddingClass} hover:bg-sidebar-accent/50 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 ${
         isCurrentlyActive
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
+          ? "bg-sidebar-accent text-sidebar-accent-foreground shadow-[inset_2px_0_var(--ice)]"
           : ""
       } ${isDragging ? "opacity-50" : ""}`}
       {...(!isMobile ? dragAttributes : {})}
@@ -479,6 +481,7 @@ const ChatItem: React.FC<ChatItemProps> = ({
       onKeyDown={handleKeyDown}
       title={taskTitle}
       role="button"
+      aria-current={isCurrentlyActive ? "page" : undefined}
       tabIndex={0}
       aria-label={`Open task: ${taskTitle}${
         isAwaitingApproval ? " awaiting approval" : ""

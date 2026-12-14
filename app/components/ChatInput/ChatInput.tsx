@@ -1,5 +1,6 @@
 "use client";
 
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useGlobalState } from "@/app/contexts/GlobalState";
 import {
@@ -239,6 +240,7 @@ export const ChatInput = ({
   sendDisabledReason,
   isResolvingInitialState = false,
 }: ChatInputProps) => {
+  const draftOwner = useAuth().user?.id;
   const {
     chatMode,
     setChatMode,
@@ -271,6 +273,7 @@ export const ChatInput = ({
     fileInputRef,
     handleFileUploadEvent,
     handleRemoveFile,
+    handleRetryFile,
     handleUpdateGeneratedTextFile,
     handleAttachClick,
   } = useFileUpload(chatMode);
@@ -324,6 +327,7 @@ export const ChatInput = ({
   const isSubmittingAttachmentsRef = useRef(false);
   const uploadedFilesRef = useRef(uploadedFiles);
   const prevDraftIdRef = useRef(draftId);
+  const prevOwnerRef = useRef(draftOwner);
   const draftTextFileIds = useMemo(
     () =>
       restoreDraftAttachments
@@ -527,6 +531,8 @@ export const ChatInput = ({
   }, [localDraftTextFiles, setUploadedFiles]);
 
   useLayoutEffect(() => {
+    const sameOwner = prevOwnerRef.current === draftOwner;
+    prevOwnerRef.current = draftOwner;
     const prevDraftId = prevDraftIdRef.current;
     prevDraftIdRef.current = draftId;
 
@@ -537,11 +543,11 @@ export const ChatInput = ({
       return;
     }
 
-    if (prevDraftId === "new" && draftId !== "new") {
+    if (sameOwner && prevDraftId === "new" && draftId !== "new") {
       if (isSubmittingAttachmentsRef.current) {
         uploadedFilesRef.current = [];
-        removeDraft("new");
-        removeDraft(draftId);
+        removeDraft("new", draftOwner);
+        removeDraft(draftId, draftOwner);
         hasPersistedDraftAttachmentsRef.current = false;
         skipNextAttachmentPersistRef.current = true;
         isSubmittingAttachmentsRef.current = false;
@@ -556,8 +562,13 @@ export const ChatInput = ({
         );
 
       if (draftAttachments.length > 0) {
-        upsertDraftAttachments(draftId, draftAttachments);
-        removeDraftAttachments("new");
+        upsertDraftAttachments(
+          draftId,
+          draftAttachments,
+          undefined,
+          draftOwner,
+        );
+        removeDraftAttachments("new", draftOwner);
         hasPersistedDraftAttachmentsRef.current = true;
       }
 
@@ -567,11 +578,11 @@ export const ChatInput = ({
       }
     }
 
-    const draftAttachments = getDraftAttachmentsById(draftId);
+    const draftAttachments = getDraftAttachmentsById(draftId, draftOwner);
     hasPersistedDraftAttachmentsRef.current = draftAttachments.length > 0;
     skipNextAttachmentPersistRef.current = true;
     setUploadedFiles(draftAttachments.map(draftAttachmentToUploadedFile));
-  }, [draftId, restoreDraftAttachments, setUploadedFiles]);
+  }, [draftOwner, draftId, restoreDraftAttachments, setUploadedFiles]);
 
   useEffect(() => {
     if (skipNextAttachmentPersistRef.current) {
@@ -591,13 +602,13 @@ export const ChatInput = ({
       );
 
     if (draftAttachments.length > 0) {
-      upsertDraftAttachments(draftId, draftAttachments);
+      upsertDraftAttachments(draftId, draftAttachments, undefined, draftOwner);
       hasPersistedDraftAttachmentsRef.current = true;
     } else if (hasPersistedDraftAttachmentsRef.current) {
-      removeDraftAttachments(draftId);
+      removeDraftAttachments(draftId, draftOwner);
       hasPersistedDraftAttachmentsRef.current = false;
     }
-  }, [draftId, restoreDraftAttachments, uploadedFiles]);
+  }, [draftOwner, draftId, restoreDraftAttachments, uploadedFiles]);
 
   // Free agent mode constraints:
   // 1. Requires a connected local sandbox — Desktop may use either its
@@ -703,9 +714,9 @@ export const ChatInput = ({
       }
       if (clearDraftOnSubmit) {
         uploadedFilesRef.current = [];
-        removeDraft(draftId);
+        removeDraft(draftId, draftOwner);
         if (draftId === "new" && chatId) {
-          removeDraft(chatId);
+          removeDraft(chatId, draftOwner);
         }
         if (draftId !== "new") {
           isSubmittingAttachmentsRef.current = false;
@@ -759,8 +770,10 @@ export const ChatInput = ({
   }
 
   return (
-    <div className={`relative px-4 min-w-0 ${isCentered ? "" : "pb-3"}`}>
-      <div className="mx-auto w-full max-w-full min-w-0 sm:max-w-[768px] sm:min-w-[390px] flex flex-col flex-1">
+    <div
+      className={`relative px-3 min-w-0 md:px-4 ${isCentered ? "" : "pb-[max(0.75rem,env(safe-area-inset-bottom))]"}`}
+    >
+      <div className="mx-auto w-full max-w-[768px] min-w-0 flex flex-col flex-1">
         {isOffline && (
           <div
             role="status"
@@ -786,7 +799,7 @@ export const ChatInput = ({
               disabled={isReconnecting}
               onClick={() => void handleOfflineReconnect()}
             >
-              {isReconnecting ? "Reconnecting..." : "Reconnect"}
+              {isReconnecting ? "Reconnecting…" : "Reconnect"}
             </Button>
           </div>
         )}
@@ -819,6 +832,7 @@ export const ChatInput = ({
           <FileUploadPreview
             uploadedFiles={uploadedFiles}
             onRemoveFile={handleRemoveFile}
+            onRetryFile={handleRetryFile}
             onUpdateGeneratedTextFile={handleUpdateGeneratedTextFile}
             onShowGeneratedTextInField={handleShowGeneratedTextInField}
             generatedTextAttachmentsAvailable={isAgent}
@@ -844,7 +858,7 @@ export const ChatInput = ({
           />
         ) : (
           <div
-            className={`chat-input-glass-surface relative z-10 order-2 flex max-h-[300px] min-w-0 flex-col gap-3 overflow-hidden border border-black/8 py-3 shadow-[0px_12px_32px_0px_rgba(0,0,0,0.02)] transition-colors sm:order-1 dark:border-border ${uploadedFiles && uploadedFiles.length > 0 ? "rounded-b-[22px] border-t-0" : "rounded-[22px]"}`}
+            className={`chat-input-glass-surface relative z-10 order-2 flex max-h-[300px] min-w-0 flex-col gap-3 overflow-hidden border pb-3 pt-4 sm:order-1 ${uploadedFiles && uploadedFiles.length > 0 ? "rounded-b-[22px] border-t-0" : "rounded-[22px]"}`}
             data-testid="chat-input-surface"
           >
             <ChatInputTextarea
@@ -876,7 +890,7 @@ export const ChatInput = ({
             selectors in the main toolbar where there is room for them. */}
         {isAgent && !showAgentApprovalPrompt && (
           <div
-            className="chat-input-glass-context relative z-0 order-3 mx-6 -mt-2 flex h-10 min-w-0 items-center gap-2 rounded-b-[18px] border border-t-0 border-black/8 px-3 pt-2 md:hidden dark:border-border/70"
+            className="chat-input-glass-context relative z-0 order-3 mx-6 -mt-2 flex h-10 min-w-0 items-center gap-1 max-[420px]:mx-2 max-[420px]:h-12 rounded-b-[18px] border border-t-0 border-black/8 px-1.5 pt-2 md:hidden dark:border-border/70"
             data-testid="chat-input-agent-context"
           >
             <SandboxSelector

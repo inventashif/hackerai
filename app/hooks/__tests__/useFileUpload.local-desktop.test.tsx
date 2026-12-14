@@ -432,6 +432,43 @@ describe("useFileUpload desktop-local agent attachments", () => {
     expect(saveFile).not.toHaveBeenCalled();
   });
 
+  it("retries only the failed upload and follows it when a sibling is removed", async () => {
+    const failed = {
+      uploadId: "file-to-retry",
+      file: new File(["sample"], "photo.png", { type: "image/png" }),
+      uploading: false,
+      uploaded: false,
+      storage: "s3",
+      error: "Interrupted",
+    };
+    globalState.uploadedFiles = [
+      { file: new File(["doc"], "doc.txt"), uploaded: true, fileId: "saved" },
+      failed,
+    ];
+    const { result, rerender } = renderHook(() => useFileUpload("ask"));
+    act(() => {
+      result.current.handleRetryFile(1);
+      result.current.handleRetryFile(1);
+    });
+    expect(generateS3UploadUrlAction).toHaveBeenCalledTimes(1);
+    globalState.uploadedFiles = [
+      { ...failed, ...updateUploadedFile.mock.calls[0][1] },
+    ];
+    rerender();
+    await waitFor(() =>
+      expect(updateUploadedFile).toHaveBeenLastCalledWith(
+        0,
+        expect.objectContaining({ fileId: "file_123", uploaded: true }),
+      ),
+    );
+    expect(global.fetch).toHaveBeenCalledWith(
+      expect.any(String),
+      expect.objectContaining({ body: failed.file }),
+    );
+    expect(addUploadedFile).not.toHaveBeenCalled();
+    expect(deleteFile).not.toHaveBeenCalled();
+  });
+
   it("shows storage quota errors without logging an unexpected upload failure", async () => {
     const consoleErrorSpy = jest
       .spyOn(console, "error")

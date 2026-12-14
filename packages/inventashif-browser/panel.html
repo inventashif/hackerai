@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Inventashif Browser</title>
     <link rel="stylesheet" href="panel.css" />
+    <script src="jszip.min.js"></script>
     <script src="panel.js" type="module"></script>
   </head>
   <body>
@@ -40,6 +41,14 @@
       </button>
     </header>
     <main>
+      <section hidden id="grant" aria-label="Active sharing permission">
+        <strong>Full access · attached content</strong>
+        <p>
+          Included excerpts stay attached until you remove them or end this chat
+          connection.
+        </p>
+        <button id="revoke">Revoke and clear excerpts</button>
+      </section>
       <section hidden id="options">
         <h2>Browser settings</h2>
         <label
@@ -47,7 +56,7 @@
           <select id="mode">
             <option value="ask">Ask for approval</option>
             <option value="auto">Approve for me</option>
-            <option value="task">Full access · attached excerpts</option>
+            <option value="task">Full access · this chat</option>
           </select>
         </label>
         <label
@@ -117,11 +126,12 @@
           type="file"
           id="upload"
           hidden
-          accept=".pdf,.txt,.md,.csv,.json,.png,.jpg,.jpeg,.webp"
+          accept=".pdf,.docx,.txt,.md,.csv,.tsv,.json,.jsonl,.log,.png,.jpg,.jpeg,.webp"
         />
         <p>
-          Click the extension icon on a tab to grant access. Text extraction and
-          English OCR run here on your device.
+          Click the extension icon to grant access to the active tab. PDF, DOCX,
+          text, CSV, JSON and English image OCR run locally. Up to 8 MB per file
+          and 16,000 characters per excerpt.
         </p>
         <div id="clips"></div>
       </section>
@@ -145,6 +155,31 @@
         </div>
       </form>
     </footer>
+    <dialog id="permission" aria-labelledby="permissionTitle">
+      <div class="eyebrow">Full access · this chat</div>
+      <h2 id="permissionTitle">USE THIS IN SEPARATE TEST BROWSER PROFILE</h2>
+      <p>
+        Use a Chrome profile reserved for testing. Inventashif cannot verify
+        your profile.
+      </p>
+      <p>
+        Only pages and files you attach are included. Pressing Send shares
+        checked excerpts with the chat and model, and keeps them attached for
+        later messages without another review.
+      </p>
+      <p>
+        This does not grant access to cookies, passwords, other tabs or browsing
+        history. Disconnecting ends the permission.
+      </p>
+      <label
+        ><input type="checkbox" id="profileCheck" /> I’m using a separate test
+        profile and approve sharing in this chat.</label
+      >
+      <div class="row">
+        <button id="deny" autofocus>Cancel</button>
+        <button class="primary" id="allow" disabled>Allow for this chat</button>
+      </div>
+    </dialog>
     <dialog id="review">
       <h2>Review before sharing</h2>
       <p>

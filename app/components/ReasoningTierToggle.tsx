@@ -1,19 +1,26 @@
 "use client";
 
-import * as React from "react";
-import { Lock } from "lucide-react";
+import { Brain, ChevronDown, Lock } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
-import { Tooltip, TooltipContent, TooltipTrigger, TooltipProvider } from "@/components/ui/tooltip";
 import type { ReasoningTier, SubscriptionTier } from "@/types/chat";
-import { canUseReasoningTier, getDefaultReasoningTier } from "@/types/chat";
-import { readReasoningTier, writeReasoningTier } from "@/lib/utils/client-storage";
-import { cn } from "@/lib/utils";
+import {
+  canUseReasoningTier,
+  normalizeReasoningTierForSubscription,
+} from "@/types/chat";
 
-const TIERS: Array<{ id: ReasoningTier; label: string; short: string }> = [
-  { id: "quick", label: "Quick", short: "Quick" },
-  { id: "thorough", label: "Thorough", short: "Thorough" },
-  { id: "deep", label: "Deep", short: "Deep" },
-];
+const tiers = [
+  { id: "quick", label: "Quick" },
+  { id: "thorough", label: "Thorough" },
+  { id: "deep", label: "Deep" },
+] as const;
 
 export function ReasoningTierToggle({
   value,
@@ -24,42 +31,60 @@ export function ReasoningTierToggle({
   onChange: (tier: ReasoningTier) => void;
   subscription: SubscriptionTier;
 }) {
-  const effective = value ?? getDefaultReasoningTier(subscription);
-
+  const selected = normalizeReasoningTierForSubscription(value, subscription);
+  const label = tiers.find((t) => t.id === selected)?.label;
   return (
-    <TooltipProvider delayDuration={300}>
-      <div className="flex items-center gap-1 rounded-full border bg-muted/30 p-0.5">
-        {TIERS.map((t) => {
-          const locked = !canUseReasoningTier(t.id, subscription);
-          const selected = effective === t.id;
-          const btn = (
-            <Button
-              key={t.id}
-              variant={selected ? "default" : "ghost"}
-              size="sm"
-              disabled={locked}
-              onClick={() => !locked && onChange(t.id)}
-              className={cn(
-                "h-7 rounded-full px-2.5 text-xs font-medium",
-                selected ? "shadow-sm" : "text-muted-foreground hover:text-foreground",
-                locked && "opacity-60",
-              )}
-              aria-pressed={selected}
-              title={locked ? "Deep requires Pro or higher" : t.label}
-            >
-              {locked && <Lock className="mr-1 h-3 w-3" />}
-              {t.short}
-            </Button>
-          );
-          if (!locked) return btn;
-          return (
-            <Tooltip key={t.id}>
-              <TooltipTrigger asChild>{btn}</TooltipTrigger>
-              <TooltipContent side="top">Deep reasoning requires Pro or higher</TooltipContent>
-            </Tooltip>
-          );
-        })}
-      </div>
-    </TooltipProvider>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label={`Reasoning depth, ${label}`}
+          title="Reasoning depth"
+          className="h-9 gap-1.5 rounded-xl px-2 text-[13px] hover:bg-accent"
+        >
+          <Brain aria-hidden className="size-4 text-[var(--ice)]" />
+          {label}
+          <ChevronDown aria-hidden className="size-3.5 text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        className="min-w-48 rounded-2xl p-1.5"
+        sideOffset={5}
+      >
+        <DropdownMenuLabel className="text-xs text-muted-foreground">
+          Reasoning depth
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={selected}
+          onValueChange={(id) => {
+            const tier = tiers.find((t) => t.id === id);
+            if (tier && canUseReasoningTier(tier.id, subscription))
+              onChange(tier.id);
+          }}
+        >
+          {tiers.map((tier) => {
+            const locked = !canUseReasoningTier(tier.id, subscription);
+            return (
+              <DropdownMenuRadioItem
+                className="min-h-10 rounded-lg"
+                key={tier.id}
+                value={tier.id}
+                disabled={locked}
+              >
+                {tier.label}
+                {locked && (
+                  <span className="ml-auto flex items-center gap-1 text-xs">
+                    <Lock aria-hidden className="size-3" />
+                    Pro
+                  </span>
+                )}
+              </DropdownMenuRadioItem>
+            );
+          })}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

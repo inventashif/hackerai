@@ -3,24 +3,24 @@
 }
 :root {
   color-scheme: light dark;
-  --bg: #131413;
-  --surface: #1d1f1c;
-  --ink: #f3f4f0;
-  --muted: #b0b4ab;
-  --edge: #373b35;
-  --accent: #b0f576;
+  --bg: #0e131c;
+  --surface: #192434;
+  --ink: #f2f5fa;
+  --muted: #a5b3c6;
+  --edge: #364862;
+  --accent: #c0fa87;
   --on: #152408;
-  --hover: #292d26;
+  --hover: #24354b;
 }
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #fafbf9;
-    --ink: #141713;
+    --bg: #f2f5fa;
+    --ink: #162233;
     --surface: white;
-    --muted: #555f53;
-    --edge: #d2dace;
-    --hover: #eef5ea;
-    --accent: #35650d;
+    --muted: #53637a;
+    --edge: #c7d4e5;
+    --hover: #e3ecf7;
+    --accent: #253e5e;
     --on: white;
   }
 }
@@ -299,4 +299,41 @@ dialog textarea {
       opacity: 0;
     }
   }
+}
+
+#permission h2 {
+  margin-top: 10px;
+  line-height: 1.25;
+  font-size: 18px;
+  text-wrap: balance;
+}
+#permission label {
+  align-items: flex-start;
+  font-weight: 500;
+}
+#permission input {
+  flex: none;
+  accent-color: var(--accent);
+}
+#grant {
+  padding: 12px;
+  margin-top: 14px;
+  border: 1px solid var(--edge);
+  border-radius: 16px;
+  background: var(--surface);
+}
+#grant strong {
+  font-size: 14px;
+  color: var(--accent);
+}
+#grant p {
+  margin: 6px 0 10px;
+}
+header,
+footer {
+  background: linear-gradient(135deg, var(--surface), var(--bg));
+}
+#modeLabel {
+  flex-shrink: 1;
+  overflow-wrap: anywhere;
 }

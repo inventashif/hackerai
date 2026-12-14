@@ -7,6 +7,7 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { useConvex } from "convex/react";
+import { upsertDraft, clearAllDrafts } from "@/lib/utils/client-storage";
 import { MessageSearchDialog } from "../MessageSearchDialog";
 
 jest.mock("@/convex/_generated/api", () => ({
@@ -72,6 +73,27 @@ describe("MessageSearchDialog", () => {
   afterEach(() => {
     global.IntersectionObserver = originalIntersectionObserver;
     jest.useRealTimers();
+  });
+
+  it("keeps draft searches local to the account, even when switching back to tasks", async () => {
+    clearAllDrafts();
+    upsertDraft("new", "My draft", undefined, "user-1");
+    upsertDraft("new", "Another account", undefined, "user-2");
+    upsertDraft("old", "Expired draft", Date.now() - 8 * 86400000, "user-1");
+    render(<MessageSearchDialog isOpen={true} onClose={jest.fn()} />);
+    fireEvent.click(screen.getByRole("button", { name: "Drafts" }));
+    expect(screen.getByText("My draft")).toBeVisible();
+    expect(screen.queryByText("Another account")).toBeNull();
+    expect(screen.queryByText("Expired draft")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Search drafts on this device"), {
+      target: { value: "private phrase" },
+    });
+    await runDebounce();
+    expect(screen.getByText("No matching drafts")).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    await runDebounce();
+    expect(useConvex().query).not.toHaveBeenCalled();
+    clearAllDrafts();
   });
 
   it("uses one-shot search and clears it when the dialog closes", async () => {

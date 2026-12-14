@@ -13,6 +13,7 @@ if (typeof (Promise as unknown as { try?: unknown }).try !== "function") {
 
 import { action } from "./_generated/server";
 import { v, ConvexError } from "convex/values";
+import { documentFormat } from "../lib/utils/document-format";
 import { decode } from "gpt-tokenizer";
 import { getDocument } from "pdfjs-serverless";
 import { CSVLoader } from "@langchain/community/document_loaders/fs/csv";
@@ -30,6 +31,7 @@ import type {
 import { Id } from "./_generated/dataModel";
 import { validateServiceKey } from "./lib/utils";
 import {
+  MAX_ASK_FILE_SIZE_BYTES,
   getUploadLimitsForMode,
   isSupportedImageMediaType,
   validateUploadPolicy,
@@ -412,26 +414,23 @@ const processFileAuto = async (
     ];
   }
 
+  const document =
+    documentFormat(fileName, mediaType) ??
+    documentFormat(fileName, (file as Blob).type);
   try {
-    const detectedType = detectFileType(file as Blob, fileName);
-    if (!detectedType) {
-      // Use default processing for unknown file types
-      const chunks = await processFile(file, {
-        fileType: "unknown" as any,
-        prepend,
-        fileName,
+    const fileType = document ?? detectFileType(file as Blob, fileName);
+    const chunks = await processFile(file, {
+      fileType: fileType ?? "unknown",
+      prepend,
+      fileName,
+    });
+    if (document && !chunks.some((chunk) => chunk.content.trim())) {
+      throw new ConvexError({
+        code: "DOCUMENT_NO_TEXT",
+        message:
+          "No readable text found. For a scanned document, run OCR first or upload the pages as images.",
       });
-      validateTokenLimit(
-        chunks,
-        fileName || "unknown",
-        skipTokenValidation,
-        maxTokens,
-      );
-      return chunks;
     }
-    const fileType = detectedType;
-
-    const chunks = await processFile(file, { fileType, prepend, fileName });
     validateTokenLimit(
       chunks,
       fileName || "unknown",
@@ -440,6 +439,15 @@ const processFileAuto = async (
     );
     return chunks;
   } catch (error) {
+    if (document && !(error instanceof ConvexError)) {
+      throw new ConvexError({
+        code: "DOCUMENT_INVALID",
+        message:
+          "Could not read the " +
+          (document === "pdf" ? "PDF" : "Word document") +
+          ". Check that it opens, remove password protection and export a fresh copy.",
+      });
+    }
     // Check if this is a ConvexError (including token limit errors) - re-throw as-is
     if (error instanceof ConvexError) {
       throw error;
@@ -531,24 +539,44 @@ const processPdfFile = async (pdf: Blob): Promise<FileItemChunk[]> => {
   const arrayBuffer = await pdf.arrayBuffer();
   const typedArray = new Uint8Array(arrayBuffer);
 
-  const doc = await getDocument(typedArray).promise;
-  const textPages: string[] = [];
-
-  for (let i = 1; i <= doc.numPages; i++) {
-    const page = await doc.getPage(i);
-    const textContent = await page.getTextContent();
-    const pageText = textContent.items.map((item: any) => item.str).join(" ");
-    textPages.push(pageText);
+  const loading = getDocument({
+    data: typedArray,
+    isEvalSupported: false,
+    disableFontFace: true,
+  });
+  try {
+    const doc = await loading.promise;
+    const pages: string[] = [];
+    let total = 0;
+    for (let i = 1; i <= doc.numPages; i++) {
+      const page = await doc.getPage(i);
+      try {
+        const { items } = await page.getTextContent();
+        let text = "";
+        for (const item of items) {
+          if (!("str" in item)) continue;
+          if (text && item.str && !/\s$/.test(text) && !/^\s/.test(item.str))
+            text += " ";
+          text += item.str;
+          if (item.hasEOL) text += "\n";
+        }
+        total += text.length;
+        if (total > 2_000_000)
+          throw new ConvexError({
+            code: "DOCUMENT_TOO_LARGE",
+            message:
+              "Too much text to extract. Split the PDF into smaller documents.",
+          });
+        pages.push(text.trim());
+      } finally {
+        page.cleanup();
+      }
+    }
+    const content = pages.join("\n\n").trim();
+    return [{ content, tokens: safeCountTokens(content) }];
+  } finally {
+    await loading.destroy();
   }
-
-  const completeText = textPages.join(" ");
-
-  return [
-    {
-      content: completeText,
-      tokens: safeCountTokens(completeText),
-    },
-  ];
 };
 
 const processCsvFile = async (csv: Blob): Promise<FileItemChunk[]> => {
@@ -618,7 +646,9 @@ const processDocxFile = async (
   try {
     // Determine file type based on extension
     const extension = fileName?.toLowerCase().split(".").pop();
-    const isLegacyDoc = extension === "doc";
+    const isLegacyDoc =
+      extension === "doc" ||
+      (extension !== "docx" && docx.type === "application/msword");
 
     // Convert Blob to Buffer
     const buffer = Buffer.from(await docx.arrayBuffer());
@@ -835,8 +865,13 @@ export const saveFile = action({
     let tokenSize = 0;
     let fileContent: string | undefined = undefined;
 
+    // Keep large Agent uploads streaming directly to the sandbox. Extract
+    // bounded office documents for models that accept only text and images.
+    const extractDocument =
+      verifiedSize <= MAX_ASK_FILE_SIZE_BYTES &&
+      documentFormat(args.name, args.mediaType);
     try {
-      if (isAgentUploadMode) {
+      if (isAgentUploadMode && !extractDocument) {
         convexLogger.info("agent_file_upload_saved_without_processing", {
           userId: actingUserId,
           fileName: args.name,
@@ -884,11 +919,10 @@ export const saveFile = action({
         );
         tokenSize = chunks.reduce((total, chunk) => total + chunk.tokens, 0);
 
-        // Save content for non-image, non-PDF, non-binary files
+        // Retain extracted text for providers without native PDF input.
         // Note: Unsupported image formats will have content extracted, so we check for supported images
         const shouldSaveContent =
           !isSupportedImageMediaType(args.mediaType) &&
-          args.mediaType !== "application/pdf" &&
           chunks.length > 0 &&
           chunks[0].content.length > 0;
 
@@ -897,6 +931,12 @@ export const saveFile = action({
           // Always truncate content to maxFileTokens before saving to database
           // This ensures database content field stays reasonable even for agent mode files
           fileContent = truncateContentByTokens(rawContent, maxFileTokens);
+          if (Buffer.byteLength(fileContent, "utf8") > 850_000)
+            throw new ConvexError({
+              code: "DOCUMENT_TOO_LARGE",
+              message:
+                "The extracted text is too large. Split the document into smaller files.",
+            });
         }
       }
     } catch (error) {

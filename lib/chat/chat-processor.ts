@@ -724,6 +724,7 @@ export async function processChatMessages({
       subscription,
       allowLocalDesktopFiles,
       { chatId, triggerRunId, requestId },
+      modelOverride === "subq-savant-1.4",
     );
 
   // Fix incomplete tool invocations and reasoning (from interrupted streams) before filtering.

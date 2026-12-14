@@ -12,3 +12,16 @@ Count exposure only after the paired panel has connected to an actual chat. Prim
 2. Open a synthetic page and attach only what you intend to share. Check review, automatic reuse, redaction, removal, local-only, account switching, closing the panel and changing chats. Confirm no idle captures. Shared text is chat data and can go to the model provider.
 3. Compare answers, model choice and cancellation from both surfaces. Interrupt the link while sending and ensure it never replays a message. Check that a browser turn cannot allocate a computer, including for free accounts and provider fallback.
 4. Inspect the packaged manifest, load it on clean Chrome, check narrow and regular panel widths, keyboard controls, reduced motion, OCR, and DevTools. The private unpacked extension ID is distinct from a future store ID. For store publication update the manifest public key and pinned ID together.
+
+## Chrome 3.1.0
+
+Use a separate test profile. Extract the archive from the signed-in browser page and load it in Chrome. When upgrading, replace the extracted files and reload the existing extension. The panel connects to the current web chat. It starts in Ask mode, even after an earlier session allowed reuse.
+
+- Ask for approval shows the exact outgoing message.
+- Approve for me requires review for page text, files, OCR and edited excerpts. Unchanged selections and structure summaries can accompany a user-initiated send directly.
+- Full access requires confirmation in the connected chat. It keeps checked excerpts available for subsequent sends. Choose Revoke and clear excerpts to return to Ask. Closing the connection or changing chat resets the grant. Chrome cannot verify that the profile is dedicated to testing.
+- Local only disconnects chat and disables sending. Open a PDF, DOCX, Markdown, JSON, CSV or text file locally. The panel reads up to 8 MB per file, 40 PDF pages and 16,000 characters per excerpt. DOCX import reads the main document body. For image-only pages use Screen OCR or open a supported image.
+
+The extension reads visible content on request from the active tab. It has no cookie, debugger, history or unrestricted host permission. Review excerpts before sending. Automatic masking can miss personal information. Revoke clears local excerpts, and messages already sent remain in the chat.
+
+Run `corepack pnpm run browser:build` and `node scripts/verify-inventashif-panel.mjs` to verify the packaged sharing workflow with a simulated connection. Test real pairing separately.

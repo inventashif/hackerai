@@ -66,7 +66,7 @@ export function ChatInputToolbar({
   );
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1.5 px-3 sm:gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-1 px-2.5 sm:px-3">
       <div className="shrink-0">
         <AttachmentButton onAttachClick={onAttachClick} disabled={!isOnline} />
       </div>
@@ -78,15 +78,15 @@ export function ChatInputToolbar({
       ) : null}
       {showFreeAskComputerActivation ? <FreeAskComputerActivation /> : null}
       {isAgentMode(chatMode) ? (
-        <div className="order-2 flex w-full min-w-0 items-center gap-2 md:order-1 md:w-auto">
+        <div className="order-2 flex w-full min-w-0 flex-wrap items-center justify-between gap-0.5 md:order-1 md:w-auto md:justify-start">
           <div
-            className="hidden md:block"
+            className="hidden min-w-0 md:block"
             data-testid="chat-input-desktop-permission"
           >
             <AgentPermissionSelector analyticsSurface="chat_input" />
           </div>
           <div
-            className="hidden md:block"
+            className="hidden min-w-0 md:block"
             data-testid="chat-input-desktop-sandbox"
           >
             <SandboxSelector
@@ -96,7 +96,7 @@ export function ChatInputToolbar({
             />
           </div>
           <div data-testid="chat-input-desktop-files">
-            <FileExplorerSheet />
+            <FileExplorerSheet triggerClassName="h-9 gap-1.5 rounded-xl px-2 text-[13px] hover:bg-accent" />
           </div>
           <div data-testid="chat-input-reasoning-toggle">
             <ReasoningTierToggle
@@ -123,6 +123,15 @@ export function ChatInputToolbar({
           isOnline={isOnline}
         />
       </div>
+      {selectedModel === "hackerai-max" &&
+        (subscription === "pro" || subscription === "pro-plus") && (
+          <p
+            role="status"
+            className="order-last w-full px-2 text-xs text-muted-foreground"
+          >
+            Max is billed separately through Extra Usage on this plan.
+          </p>
+        )}
     </div>
   );
 }

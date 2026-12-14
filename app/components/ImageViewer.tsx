@@ -40,28 +40,39 @@ export const ImageViewer = ({
     setPan({ x: 0, y: 0 });
   }, [imageSrc]);
 
-  // Focus the dialog when it opens
+  const visible = Boolean(isOpen && imageSrc?.trim());
   useEffect(() => {
-    if (isOpen && dialogRef.current) {
-      dialogRef.current.focus();
-    }
-  }, [isOpen]);
-
-  // Handle Escape key press
-  useEffect(() => {
-    if (!isOpen) return;
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
-        onClose();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
+    if (!visible || !dialogRef.current) return;
+    const previous = document.activeElement;
+    dialogRef.current.focus({ preventScroll: true });
     return () => {
-      window.removeEventListener("keydown", handleKeyDown);
+      if (previous instanceof HTMLElement && previous.isConnected)
+        previous.focus({ preventScroll: true });
     };
-  }, [isOpen, onClose]);
+  }, [visible]);
+
+  const handleViewerKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      onClose();
+    }
+    if (event.key !== "Tab") return;
+    const controls = Array.from(
+      event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"),
+    );
+    const first = controls[0];
+    const last = controls.at(-1);
+    if (
+      event.shiftKey &&
+      (event.target === first || event.target === event.currentTarget)
+    ) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && event.target === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  };
 
   // Don't render if not open or no valid image source
   if (!isOpen || !imageSrc || imageSrc.trim() === "") {
@@ -231,6 +242,12 @@ export const ImageViewer = ({
 
   return (
     <div
+      ref={dialogRef}
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="image-viewer-title"
+      aria-describedby="image-viewer-description"
+      onKeyDown={handleViewerKeys}
       data-state="open"
       className="radix-state-open:animate-show fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-black/90 dark:bg-black/80"
       style={{ pointerEvents: "auto" }}
@@ -238,10 +255,10 @@ export const ImageViewer = ({
       tabIndex={-1}
       data-testid="image-zoom-modal"
     >
-      <div className="absolute bottom-6 left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-xl bg-black/65 py-1 pl-1 pr-3 text-white shadow-2xl backdrop-blur-2xl">
+      <div className="absolute bottom-[max(1.5rem,env(safe-area-inset-bottom))] left-1/2 z-10 flex -translate-x-1/2 items-center gap-3 rounded-2xl border border-white/20 bg-slate-950/85 py-1 pl-1 pr-3 text-white shadow-2xl backdrop-blur-2xl">
         <button
           type="button"
-          className="flex size-7 cursor-pointer items-center justify-center rounded transition-colors hover:bg-white/10"
+          className="flex size-10 cursor-pointer items-center justify-center rounded transition-colors hover:bg-white/10"
           onClick={handleDownload}
           aria-label="Download image"
         >
@@ -251,7 +268,7 @@ export const ImageViewer = ({
         <div className="flex items-center gap-1.5">
           <button
             type="button"
-            className="flex size-7 items-center justify-center rounded transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex size-10 items-center justify-center rounded transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
             onClick={handleZoomOut}
             disabled={zoom <= 25}
             aria-label="Zoom out"
@@ -263,7 +280,7 @@ export const ImageViewer = ({
           </span>
           <button
             type="button"
-            className="flex size-7 items-center justify-center rounded transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex size-10 items-center justify-center rounded transition-colors hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-40"
             onClick={handleZoomIn}
             disabled={zoom >= 300}
             aria-label="Zoom in"
@@ -275,7 +292,7 @@ export const ImageViewer = ({
 
       {/* Close Button */}
       <button
-        className="absolute end-4 top-4 z-10 hover:opacity-70 transition-opacity"
+        className="absolute end-4 top-[max(1rem,env(safe-area-inset-top))] z-10 grid size-10 place-items-center rounded-full border border-white/20 bg-slate-950/85 hover:bg-slate-800"
         type="button"
         onClick={(e) => {
           e.stopPropagation();
@@ -298,11 +315,6 @@ export const ImageViewer = ({
 
       {/* Image Container */}
       <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="image-viewer-title"
-        aria-describedby="image-viewer-description"
         data-state="open"
         className={`radix-state-open:animate-contentShow focus:outline-hidden relative flex h-full w-full items-center justify-center overflow-hidden ${
           zoom > 100
@@ -311,7 +323,6 @@ export const ImageViewer = ({
               : "cursor-grab"
             : "cursor-zoom-in"
         }`}
-        tabIndex={-1}
         style={{ pointerEvents: "auto" }}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}

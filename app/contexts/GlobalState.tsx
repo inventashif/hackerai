@@ -79,7 +79,7 @@ interface GlobalStateType {
   uploadedFiles: UploadedFileState[];
   setUploadedFiles: (files: UploadedFileState[]) => void;
   addUploadedFile: (file: UploadedFileState) => void;
-  removeUploadedFile: (index: number) => void;
+  removeUploadedFile: (index: number, uploadId?: string) => void;
   updateUploadedFile: (
     index: number,
     updates: Partial<UploadedFileState>,
@@ -791,10 +791,9 @@ const GlobalStateProviderInner: React.FC<GlobalStateProviderProps> = ({
     prevIsMobile.current = isMobile;
   }, [chatSidebarOpen, isMobile]);
 
-  // Cleanup expired drafts on app initialization (once per session)
   useEffect(() => {
-    cleanupExpiredDrafts();
-  }, []); // Empty dependency array = runs once on mount
+    if (!authLoading) cleanupExpiredDrafts(user?.id);
+  }, [user?.id, authLoading]);
 
   // Derive subscription tier from current token entitlements
   // When user is still loading, set subscription without normalizing chatMode (avoids resetting mode before auth resolves)
@@ -1082,14 +1081,24 @@ const GlobalStateProviderInner: React.FC<GlobalStateProviderProps> = ({
     setUploadedFiles((prev) => [...prev, file]);
   }, []);
 
-  const removeUploadedFile = useCallback((index: number) => {
-    setUploadedFiles((prev) => prev.filter((_, i) => i !== index));
+  const removeUploadedFile = useCallback((index: number, uploadId?: string) => {
+    setUploadedFiles((prev) =>
+      prev.filter((file, i) =>
+        uploadId ? file.uploadId !== uploadId : i !== index,
+      ),
+    );
   }, []);
 
   const updateUploadedFile = useCallback(
     (index: number, updates: Partial<UploadedFileState>) => {
       setUploadedFiles((prev) =>
-        prev.map((file, i) => (i === index ? { ...file, ...updates } : file)),
+        // An async upload may finish after a removal or task switch.
+        prev.map((file, i) => {
+          const matches = updates.uploadId
+            ? file.uploadId === updates.uploadId
+            : i === index;
+          return matches ? { ...file, ...updates } : file;
+        }),
       );
     },
     [],

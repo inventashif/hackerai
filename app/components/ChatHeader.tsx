@@ -22,6 +22,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { AppearanceMenu } from "./AppearanceMenu";
 import { ShareDialog } from "./ShareDialog";
 import { RedeemCodeDialog } from "./RedeemCodeDialog";
 import { navigateToAuth } from "@/app/hooks/useTauri";
@@ -29,6 +30,7 @@ import { captureUpgradeCtaImpression } from "@/lib/analytics/client";
 import { formatTaskTitle } from "@/app/utils/task-ui-copy";
 
 interface ChatHeaderProps {
+  activity?: React.ReactNode;
   browserControl?: React.ReactNode;
   hasMessages: boolean;
   hasActiveChat: boolean;
@@ -50,6 +52,7 @@ interface ChatHeaderProps {
 
 const ChatHeader: React.FC<ChatHeaderProps> = ({
   browserControl,
+  activity,
   hasMessages,
   hasActiveChat,
   chatTitle,
@@ -129,14 +132,14 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
       <div className="flex-shrink-0">
         <header className="w-full px-6 max-sm:px-4 flex-shrink-0">
           {/* Desktop header */}
-          <div className="py-[10px] flex gap-10 items-center justify-between max-md:hidden">
+          <div className="py-[10px] flex gap-2 items-center justify-between max-md:hidden">
             <div className="flex items-center gap-2">
               {/* Removed sidebar toggle for desktop - handled by collapsed sidebar logo */}
               {/* Show upgrade button for logged-in users without pro plan */}
               {showVisibleUpgradeCta && (
                 <Button
                   onClick={handleUpgradeClick}
-                  className="flex items-center gap-1 rounded-full py-2 ps-2.5 pe-3 text-sm font-medium bg-premium-bg text-premium-text hover:bg-premium-hover border-0 transition-all duration-200"
+                  className="flex items-center gap-1 rounded-full py-2 ps-2.5 pe-3 text-sm font-medium bg-premium-bg text-premium-text hover:bg-premium-hover border-0 transition-colors motion-reduce:transition-none"
                   size="default"
                 >
                   <Sparkle className="mr-2 h-4 w-4 fill-current" />
@@ -149,7 +152,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                     <Button
                       variant="ghost"
                       size="sm"
-                      className="rounded-full text-xs"
+                      className="rounded-full text-xs text-muted-foreground"
                     >
                       <Ticket className="mr-1 h-3 w-3" />
                       Redeem code
@@ -158,22 +161,20 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                 />
               )}
             </div>
-            <div className="flex flex-1 gap-2 justify-between items-center">
-              <div className="flex gap-[40px]"></div>
-              <div className="flex gap-2 items-center">
-                {browserControl}
-                {/* Show sign in button for non-logged-in users */}
-                {!loading && !user && (
-                  <Button
-                    asChild
-                    variant="default"
-                    size="default"
-                    className="min-w-[74px] rounded-[10px]"
-                  >
-                    <Link href="/inventashif-login">Sign in</Link>
-                  </Button>
-                )}
-              </div>
+            <div className="flex gap-2 items-center">
+              {browserControl}
+              <AppearanceMenu />
+              {/* Show sign in button for non-logged-in users */}
+              {!loading && !user && (
+                <Button
+                  asChild
+                  variant="default"
+                  size="default"
+                  className="min-w-[74px] rounded-[10px]"
+                >
+                  <Link href="/inventashif-login">Sign in</Link>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -186,7 +187,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                   size="icon"
                   aria-label="Toggle task sidebar"
                   onClick={toggleChatSidebar}
-                  className="h-7 w-7 mr-2"
+                  className="size-10"
                 >
                   <PanelLeft className="size-5" />
                 </Button>
@@ -195,7 +196,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
               {showVisibleUpgradeCta && (
                 <Button
                   onClick={handleUpgradeClick}
-                  className="flex items-center gap-1 rounded-full py-2 ps-2.5 pe-3 text-sm font-medium bg-premium-bg text-premium-text hover:bg-premium-hover border-0 transition-all duration-200"
+                  className="flex items-center gap-1 rounded-full py-2 ps-2.5 pe-3 text-sm font-medium bg-premium-bg text-premium-text hover:bg-premium-hover border-0 transition-colors motion-reduce:transition-none"
                   size="sm"
                 >
                   <Sparkle className="mr-1 h-3 w-3 fill-current" />
@@ -203,7 +204,16 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                 </Button>
               )}
             </div>
+            {!showVisibleUpgradeCta && (
+              <span
+                className="text-base font-semibold tracking-tight"
+                translate="no"
+              >
+                Inventashif
+              </span>
+            )}
             <div className="flex items-center gap-2">
+              <AppearanceMenu />
               {/* Show sign in button for non-logged-in users */}
               {!loading && !user && (
                 <Button
@@ -248,7 +258,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                   <PanelLeft className="size-5" />
                 </Button>
               )}
-              <div className="flex flex-row items-center gap-[6px] min-w-0 text-foreground text-lg font-medium">
+              <div className="flex flex-col min-w-0 text-foreground text-base font-medium">
                 <span className="whitespace-nowrap text-ellipsis overflow-hidden flex items-center gap-2">
                   {isChatNotFound ? (
                     ""
@@ -268,20 +278,24 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                           </Tooltip>
                         </TooltipProvider>
                       )}
-                      {taskTitle || (isExistingChat ? " " : "New Task")}
+                      <span className="truncate">
+                        {taskTitle || (isExistingChat ? " " : "New Task")}
+                      </span>
                     </>
                   )}
                 </span>
+                {activity}
               </div>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
               {browserControl}
+              <AppearanceMenu />
               {/* Share button stays in the desktop layout so title loading does not shift it. */}
               <button
                 aria-label="Share"
                 data-testid="share-chat-button"
                 onClick={() => setShowShareDialog(true)}
-                className={`relative flex-shrink-0 rounded-full h-[34px] px-3 py-0 text-sm font-medium transition-colors hover:bg-[#ffffff1a] max-md:hidden ${
+                className={`relative flex-shrink-0 rounded-full h-[34px] px-3 py-0 text-sm font-medium transition-colors hover:bg-muted max-md:hidden ${
                   isExistingChat && id && taskTitle
                     ? ""
                     : "invisible pointer-events-none"
@@ -298,7 +312,7 @@ const ChatHeader: React.FC<ChatHeaderProps> = ({
                   size="icon"
                   aria-label="Start new task"
                   onClick={handleNewChat}
-                  className="h-7 w-7"
+                  className="size-10"
                 >
                   <SquarePen className="size-5" />
                 </Button>

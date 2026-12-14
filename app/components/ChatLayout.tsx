@@ -142,11 +142,17 @@ export function ChatLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <div className="flex min-h-0 flex-1 w-full overflow-hidden">
+      <a
+        href="#workspace"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-3 focus:top-3 focus:z-50 focus:rounded-lg focus:bg-action focus:px-4 focus:py-2 focus:text-on-action"
+      >
+        Skip to workspace
+      </a>
       {/* Chat Sidebar - Desktop: only mount once isMobile is resolved to avoid flash on mobile */}
       {isMobile === false && (
         <div
           data-testid="sidebar"
-          className={`relative z-10 min-w-0 shrink-0 overflow-hidden bg-sidebar transition-all duration-300 ${
+          className={`relative z-10 min-w-0 shrink-0 overflow-hidden bg-sidebar transition-[width] duration-200 motion-reduce:transition-none ${
             chatSidebarOpen ? "w-[300px]" : "w-12"
           }`}
         >
@@ -161,7 +167,11 @@ export function ChatLayout({ children }: { children: React.ReactNode }) {
       )}
 
       {/* Main content slot - pages render here */}
-      <div className="flex min-h-0 flex-1 min-w-0 flex-col relative">
+      <div
+        id="workspace"
+        tabIndex={-1}
+        className="flex min-h-0 flex-1 min-w-0 flex-col relative focus:outline-none"
+      >
         {/* Billing status is checked on demand in Account settings. Keep the
             global layout free of billing/Stripe status requests. */}
         {children}

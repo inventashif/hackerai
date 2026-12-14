@@ -67,7 +67,7 @@ const getClipboardPlainText = (event: ClipboardEvent): string => {
   );
 };
 
-const createGeneratedTextAttachmentId = () =>
+const createAttachmentId = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -123,6 +123,7 @@ const getConvexErrorCode = (error: unknown): string | undefined => {
 const isExpectedFileUploadError = (error: unknown): boolean => {
   const code = getConvexErrorCode(error);
   return (
+    code?.startsWith("DOCUMENT_") ||
     code === "FILE_TOKEN_LIMIT_EXCEEDED" ||
     code === "FILE_UPLOAD_RATE_LIMIT" ||
     code === "STORAGE_LIMIT_EXCEEDED" ||
@@ -187,10 +188,14 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
 
   const applyUploadedFileUpdate = useCallback(
     (indexToUpdate: number, updates: Partial<UploadedFileState>) => {
+      const uploadId = uploadedFilesRef.current[indexToUpdate]?.uploadId;
       uploadedFilesRef.current = uploadedFilesRef.current.map((file, index) =>
         index === indexToUpdate ? { ...file, ...updates } : file,
       );
-      updateUploadedFile(indexToUpdate, updates);
+      updateUploadedFile(
+        indexToUpdate,
+        uploadId ? { ...updates, uploadId } : updates,
+      );
     },
     [updateUploadedFile],
   );
@@ -323,7 +328,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
   const uploadFileToS3 = useCallback(
     async (
       file: File,
-      uploadIndex: number,
+      uploadId: string,
       options: {
         fallbackLocalFile?: LocalDesktopFile & { path: string };
         generatedSource?: "pasted-text";
@@ -338,7 +343,12 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
     ) => {
       const getCurrentUploadIndex = () => {
         const expected = options.expectedGeneratedTextAttachment;
-        if (!expected) return uploadIndex;
+        if (!expected) {
+          const index = uploadedFilesRef.current.findIndex(
+            (entry) => entry.uploadId === uploadId,
+          );
+          return index < 0 ? null : index;
+        }
 
         const currentIndex = uploadedFilesRef.current.findIndex(
           (currentFile) =>
@@ -371,6 +381,10 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
           showRateLimitWarning(rateLimit);
         }
 
+        const pendingIndex = getCurrentUploadIndex();
+        if (pendingIndex === null) return;
+        if (!options.generatedSource)
+          applyUploadedFileUpdate(pendingIndex, { uploadStage: "Uploading" });
         // Step 2: Stream directly to VM disk using a short-lived upload URL.
         const uploadResponse = await fetch(uploadUrl, {
           method: "PUT",
@@ -384,6 +398,9 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
           );
         }
 
+        const savingIndex = getCurrentUploadIndex();
+        if (savingIndex !== null && !options.generatedSource)
+          applyUploadedFileUpdate(savingIndex, { uploadStage: "Saving" });
         // Step 3: Save file metadata to database with S3 key
         const { url, fileId, tokens } = await saveFile({
           s3Key,
@@ -421,7 +438,9 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
                 error: `${file.name} exceeds the Ask mode token limit`,
               });
             } else {
-              removeUploadedFile(currentUploadIndex);
+              const id = uploadedFilesRef.current[currentUploadIndex]?.uploadId;
+              if (id) removeUploadedFile(currentUploadIndex, id);
+              else removeUploadedFile(currentUploadIndex);
             }
 
             toast.error(
@@ -533,36 +552,67 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
     ],
   );
 
-  // Helper function to start file uploads
-  const startFileUploads = useCallback(
+  // Keep the in-flight list current even if the first await resolves before
+  // React commits the new attachment. Removing a sibling can shift any index.
+  const appendAttachment = useCallback(
+    (entry: UploadedFileState) => {
+      uploadedFilesRef.current = [...uploadedFilesRef.current, entry];
+      addUploadedFile(entry);
+    },
+    [addUploadedFile],
+  );
+
+  const startUpload = useCallback(
     (
-      files: File[],
+      file: File,
       options: {
         generatedSource?: "pasted-text";
+        fallbackLocalFile?: LocalDesktopFile & { path: string };
       } = {},
     ) => {
-      const startingIndex = uploadedFiles.length;
-
-      files.forEach((file, index) => {
-        // Add file as "uploading" state immediately
-        addUploadedFile({
-          file,
-          uploading: true,
-          uploaded: false,
-          storage: "s3",
-          ...(options.generatedSource
-            ? { generatedSource: options.generatedSource }
-            : {}),
-        });
-
-        // Start upload in background with correct index
-        uploadFileToS3(file, startingIndex + index, {
-          generatedSource: options.generatedSource,
-        });
+      const uploadId = createAttachmentId();
+      appendAttachment({
+        file,
+        uploadId,
+        uploading: true,
+        uploadStage: "Preparing",
+        uploaded: false,
+        storage: "s3",
+        ...(options.generatedSource
+          ? { generatedSource: options.generatedSource }
+          : {}),
       });
+      void uploadFileToS3(file, uploadId, options);
     },
-    [uploadedFiles.length, addUploadedFile, uploadFileToS3],
+    [appendAttachment, uploadFileToS3],
   );
+
+  const handleRetryFile = (index: number) => {
+    const entry = uploadedFilesRef.current[index];
+    if (
+      !entry?.error ||
+      entry.uploading ||
+      entry.fileId ||
+      entry.unavailable ||
+      entry.generatedSource ||
+      entry.storage !== "s3" ||
+      !(entry.file instanceof File)
+    )
+      return;
+    if (subscription === "free")
+      return toast.error("Upgrade plan to upload files.");
+    const validation = validateFile(entry.file, { mode });
+    if (!validation.valid)
+      return toast.error(validation.error ?? "Choose another file.");
+    if (!entry.uploadId) return;
+    applyUploadedFileUpdate(index, {
+      uploading: true,
+      uploaded: false,
+      uploadStage: "Preparing",
+      error: undefined,
+    });
+    void uploadFileToS3(entry.file, entry.uploadId);
+  };
 
   const processGeneratedPastedText = useCallback(
     async (content: string): Promise<boolean> => {
@@ -577,7 +627,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
       }
 
       const fileName = getGeneratedPasteFileName(uploadedFiles);
-      const attachmentId = createGeneratedTextAttachmentId();
+      const attachmentId = createAttachmentId();
       const file = createGeneratedTextFile(content, fileName);
       const result = await validateAndFilterFiles([file]);
 
@@ -646,7 +696,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
       ];
       addUploadedFile(generatedUploadedFile);
 
-      uploadFileToS3(validFile, existingUploadedCount, {
+      uploadFileToS3(validFile, attachmentId, {
         generatedSource: "pasted-text",
         expectedGeneratedTextAttachment: {
           id: attachmentId,
@@ -681,23 +731,15 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
           }
       >,
     ) => {
-      const startingIndex = uploadedFiles.length;
-
-      files.forEach((entry, index) => {
+      files.forEach((entry) => {
         if (entry.storage === "s3") {
-          addUploadedFile({
-            file: entry.file,
-            uploading: true,
-            uploaded: false,
-            storage: "s3",
-          });
-          uploadFileToS3(entry.file, startingIndex + index, {
+          startUpload(entry.file, {
             fallbackLocalFile: entry.fallbackLocalFile,
           });
           return;
         }
 
-        addUploadedFile({
+        appendAttachment({
           file: {
             name: entry.file.name,
             type: entry.file.type,
@@ -722,7 +764,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
         });
       });
     },
-    [addUploadedFile, uploadFileToS3, uploadedFiles.length],
+    [appendAttachment, startUpload],
   );
 
   const processLocalDesktopPaths = useCallback(
@@ -876,7 +918,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
 
       // Start uploads for valid files
       if (result.validFiles.length > 0 && hasRemainingSlots) {
-        startFileUploads(result.validFiles, options);
+        result.validFiles.forEach((file) => startUpload(file, options));
         return true;
       }
 
@@ -886,7 +928,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
       subscription,
       validateAndFilterFiles,
       showProcessingFeedback,
-      startFileUploads,
+      startUpload,
       uploadedFiles.length,
       maxFilesLimit,
     ],
@@ -937,8 +979,19 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
       }
     }
 
-    // removeUploadedFile in GlobalState will automatically handle token removal
-    removeUploadedFile(indexToRemove);
+    // A delete request can finish after the user has switched tasks.
+    const currentIndex = uploadedFilesRef.current.findIndex((entry) =>
+      uploadedFile?.uploadId
+        ? entry.uploadId === uploadedFile.uploadId
+        : entry.file === uploadedFile?.file,
+    );
+    if (currentIndex < 0) return;
+    uploadedFilesRef.current = uploadedFilesRef.current.filter(
+      (_, i) => i !== currentIndex,
+    );
+    if (uploadedFile?.uploadId)
+      removeUploadedFile(currentIndex, uploadedFile.uploadId);
+    else removeUploadedFile(currentIndex);
   };
 
   const handleUpdateGeneratedTextFile = useCallback(
@@ -1081,7 +1134,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
       );
       applyUploadedFileUpdate(indexToUpdate, updatedUploadedFile);
 
-      uploadFileToS3(nextFile, indexToUpdate, {
+      uploadFileToS3(nextFile, generatedTextAttachment.id, {
         generatedSource: "pasted-text",
         expectedGeneratedTextAttachment: {
           id: generatedTextAttachment.id,
@@ -1276,6 +1329,7 @@ export const useFileUpload = (mode: ChatMode = "ask") => {
     fileInputRef,
     handleFileUploadEvent,
     handleRemoveFile,
+    handleRetryFile,
     handleUpdateGeneratedTextFile,
     handleAttachClick,
     handlePasteEvent,

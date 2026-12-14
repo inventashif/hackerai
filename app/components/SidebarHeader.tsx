@@ -90,7 +90,9 @@ const SidebarHeaderContentImpl: FC<SidebarHeaderContentImplProps> = ({
 
   // Detect if user is on Mac
   const isMac = useMemo(
-    () => /macintosh|mac os x/i.test(navigator.userAgent),
+    () =>
+      typeof navigator !== "undefined" &&
+      /macintosh|mac os x/i.test(navigator.userAgent),
     [],
   );
 
@@ -204,8 +206,8 @@ const SidebarHeaderContentImpl: FC<SidebarHeaderContentImplProps> = ({
     <>
       <div
         data-testid="sidebar-top-header"
-        className={`sticky top-0 z-30 flex items-center justify-between bg-sidebar ${
-          isMobileOverlay ? "h-14 ps-3 pe-2.5" : "h-10"
+        className={`sticky top-0 z-30 flex items-center justify-between ${
+          isMobileOverlay ? "h-14 ps-3 pe-2.5" : "h-12"
         }`}
       >
         <Link
@@ -220,9 +222,10 @@ const SidebarHeaderContentImpl: FC<SidebarHeaderContentImplProps> = ({
           }`}
         >
           {showPlanWordmark ? (
-            <span className="flex min-w-0 items-baseline gap-1 whitespace-nowrap text-[18px] leading-6 font-semibold">
-              <span>Inventashif</span>
-              <span className="font-medium text-sidebar-foreground/55">
+            <span className="flex min-w-0 items-center gap-2 whitespace-nowrap text-[17px] tracking-tight font-semibold">
+              <HackerAISVG theme="dark" scale={0.13} />
+              <span translate="no">Inventashif</span>
+              <span className="rounded-md bg-premium-bg px-1.5 py-0.5 text-[11px] font-medium tracking-normal text-premium-text">
                 {planLabel}
               </span>
             </span>
@@ -270,11 +273,11 @@ const SidebarHeaderContentImpl: FC<SidebarHeaderContentImplProps> = ({
 
       {/* Sidebar Actions - Expanded */}
       <div className={`flex flex-col ${isMobileOverlay ? "px-2" : ""}`}>
-        {/* New Chat Button styled like a chat item */}
+        {/* New task primary action */}
         <div className="py-1">
           <Button
             variant="ghost"
-            className="group relative flex w-full justify-start items-center rounded-lg p-2 h-auto hover:bg-sidebar-accent/50 text-left"
+            className="glass-control group relative flex h-10 w-full items-center justify-start gap-2.5 rounded-xl border border-ring/20 bg-premium-bg px-3 text-left text-premium-text hover:bg-premium-hover hover:text-premium-text"
             onClick={handleNewChat}
             aria-label="Start new task"
           >

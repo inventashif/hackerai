@@ -30,6 +30,10 @@ Object.defineProperty(globalThis, "ResizeObserver", {
   },
 });
 
+jest.mock("@workos-inc/authkit-nextjs/components", () => ({
+  useAuth: () => ({ user: { id: "user-test" } }),
+}));
+
 jest.mock("@/app/contexts/GlobalState", () => ({
   useGlobalState: () => ({
     subscription: mockSubscription,
@@ -64,6 +68,27 @@ describe("ModelSelector", () => {
     mockUseQuery.mockClear();
     mockRedirectToPricing.mockClear();
     mockOpenSettingsDialog.mockClear();
+  });
+
+  it("remembers favorites on this device without changing the selection", () => {
+    const change = jest.fn();
+    const { unmount } = render(
+      <ModelSelector value="auto" onChange={change} mode="agent" />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: /^Auto$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Star selected" }));
+    unmount();
+    render(<ModelSelector value="auto" onChange={change} mode="agent" />);
+    fireEvent.click(screen.getByRole("button", { name: /^Auto$/i }));
+    fireEvent.click(screen.getByRole("button", { name: "Favorites" }));
+    expect(screen.queryByText("Inventashif Pro")).toBeNull();
+    expect(
+      screen.getByText(
+        "Balanced quality and speed, recommended for most tasks",
+      ),
+    ).toBeVisible();
+    fireEvent.click(screen.getByRole("button", { name: "Unstar selected" }));
+    expect(change).not.toHaveBeenCalled();
   });
 
   it("skips the Max entitlement query until a paid user opens the selector", () => {

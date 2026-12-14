@@ -177,39 +177,135 @@ export async function screenText() {
   return recognize(image);
 }
 
-export async function fileText(file) {
-  if (file.size > 8 * 1024 * 1024) throw Error("Select a file up to 8 MB.");
-  if (/\.(png|jpe?g|webp)$/i.test(file.name)) {
-    const bitmap = await createImageBitmap(file);
-    bitmap.close();
-    return recognize(file);
-  }
-  if (/\.pdf$/i.test(file.name)) {
-    const { getDocument } = await import("./pdf.mjs");
-    const loading = getDocument({
-      data: new Uint8Array(await file.arrayBuffer()),
-      isEvalSupported: false,
-      disableFontFace: true,
-    });
-    try {
-      const pdf = await loading.promise;
-      let result = "";
-      for (
-        let i = 1;
-        i <= Math.min(40, pdf.numPages) && result.length < LIMIT;
-        i++
-      ) {
-        const page = await pdf.getPage(i);
-        const content = await page.getTextContent();
-        result += content.items.map((item) => item.str ?? "").join(" ") + "\n";
-        page.cleanup();
-      }
-      return result.trim().slice(0, LIMIT);
-    } finally {
-      await loading.destroy();
+// Read only the Word document body. Embedded files, external references,
+// comments and macros are never opened. Bound decompression before parsing XML.
+async function wordText(file) {
+  const zip = await globalThis.JSZip.loadAsync(await file.arrayBuffer());
+  const body = zip.file("word/document.xml");
+  if (!body) throw Error("Missing document body");
+  const bytes = await new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    const stream = body.internalStream("uint8array");
+    stream
+      .on("data", (chunk) => {
+        size += chunk.length;
+        if (size > 8 * 1024 * 1024) {
+          stream.pause();
+          reject(Error("Expanded file is too large"));
+          return;
+        }
+        chunks.push(chunk);
+      })
+      .on("error", reject)
+      .on("end", () => resolve(new Blob(chunks)))
+      .resume();
+  });
+  const xml = await bytes.text();
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw Error("Unsupported XML");
+  const doc = new DOMParser().parseFromString(xml, "application/xml");
+  if (
+    doc.documentElement.localName !== "document" ||
+    doc.querySelector("parsererror")
+  )
+    throw Error("Invalid document");
+  const walker = doc.createTreeWalker(doc, NodeFilter.SHOW_ELEMENT);
+  const ns = doc.documentElement.namespaceURI;
+  let text = "",
+    el,
+    visited = 0;
+  while ((el = walker.nextNode()) && text.length < LIMIT) {
+    if (++visited > 250000) throw Error("Too many elements");
+    if (el.namespaceURI !== ns) continue;
+    switch (el.localName) {
+      case "p":
+      case "br":
+      case "cr":
+        text += "\n";
+        break;
+      case "tab":
+        text += "\t";
+        break;
+      case "t":
+        text += el.textContent;
+        break;
     }
   }
-  if (!/\.(txt|json|csv|md)$/i.test(file.name))
-    throw Error("Choose a PDF, text, Markdown, CSV, JSON or image file.");
+  return text.trim();
+}
+
+async function pdfText(file) {
+  const { getDocument } = await import("./pdf.mjs");
+  const loading = getDocument({
+    data: new Uint8Array(await file.arrayBuffer()),
+    isEvalSupported: false,
+    disableFontFace: true,
+  });
+  try {
+    const pdf = await loading.promise;
+    let text = "",
+      count = 0,
+      empty = 0;
+    while (count < Math.min(40, pdf.numPages) && text.length < LIMIT) {
+      const page = await pdf.getPage(++count);
+      try {
+        const { items } = await page.getTextContent();
+        const content = items
+          .map((item) =>
+            item.str ? item.str + (item.hasEOL ? "\n" : " ") : "",
+          )
+          .join("")
+          .trim();
+        if (!content) empty++;
+        else text += (text ? "\n\n" : "") + content;
+      } finally {
+        page.cleanup();
+      }
+    }
+    return {
+      text,
+      notice:
+        `Read ${count} of ${pdf.numPages} pages.` +
+        (empty ? ` ${empty} had no extractable text.` : ""),
+    };
+  } finally {
+    await loading.destroy();
+  }
+}
+
+export async function fileText(file) {
+  if (file.size > 8 * 1024 * 1024) throw Error("Select a file up to 8 MB.");
+  const ext = file.name.toLowerCase().split(".").pop();
+  if (["png", "jpg", "jpeg", "webp"].includes(ext)) {
+    try {
+      const bitmap = await createImageBitmap(file);
+      bitmap.close();
+      return await recognize(file);
+    } catch {
+      throw Error("Could not read this image. Try a smaller PNG or JPEG.");
+    }
+  }
+  if (ext === "pdf" || ext === "docx") {
+    let result;
+    try {
+      result =
+        ext === "pdf"
+          ? await pdfText(file)
+          : { text: await wordText(file), notice: "Word document body only." };
+    } catch {
+      throw Error(
+        "Could not read this " +
+          ext.toUpperCase() +
+          ". Try a smaller, unlocked copy.",
+      );
+    }
+    if (!result.text.trim())
+      throw Error(
+        "No readable text. For scans, open a page and use Screen OCR.",
+      );
+    return result;
+  }
+  if (!["txt", "json", "jsonl", "csv", "tsv", "md", "log"].includes(ext))
+    throw Error("Choose a PDF, DOCX, text, Markdown, CSV, JSON or image file.");
   return (await file.text()).slice(0, LIMIT);
 }

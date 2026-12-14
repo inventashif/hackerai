@@ -18,7 +18,7 @@ export function BrowserComposer({
   const { subscription, selectedModel, setSelectedModel } = useGlobalState();
   return (
     <form
-      className="mx-auto mb-3 w-full max-w-3xl rounded-2xl border bg-background p-3 shadow-sm"
+      className="chat-input-glass-surface mx-auto mb-[max(0.75rem,env(safe-area-inset-bottom))] w-[calc(100%-2rem)] max-w-3xl rounded-[22px] border p-3"
       onSubmit={async (e) => {
         e.preventDefault();
         if (panel.busy) return;
@@ -32,18 +32,19 @@ export function BrowserComposer({
       }}
     >
       <div className="flex items-center gap-1.5 text-xs font-medium text-[var(--link-color)]">
-        <PanelsTopLeft size={15} aria-hidden /> My browser
-        <span className="ml-auto hidden text-muted-foreground sm:inline">
-          Share excerpts from the Chrome panel
-        </span>
+        <PanelsTopLeft size={15} aria-hidden /> Browser connected
         <button
           type="button"
-          className="ml-auto rounded px-1 py-1 text-muted-foreground hover:bg-muted sm:hidden"
+          className="ml-auto rounded px-1 py-1 text-muted-foreground hover:bg-muted"
           onClick={() => panel.disconnect()}
         >
           Disconnect
         </button>
       </div>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Messages and shared excerpts go to the selected model. IVT Sandbox is
+        off.
+      </p>
       <textarea
         aria-label="Message in browser chat"
         placeholder="Ask about shared content…"
@@ -80,12 +81,18 @@ export function BrowserComposer({
             type="submit"
             disabled={!text.trim()}
             aria-label="Send message"
-            className="rounded-full bg-foreground p-2 text-background disabled:opacity-40"
+            className="rounded-full bg-action p-2.5 text-on-action hover:opacity-90 disabled:opacity-40"
           >
             <ArrowUp size={18} />
           </button>
         )}
       </div>
+      {selectedModel === "hackerai-max" &&
+        (subscription === "pro" || subscription === "pro-plus") && (
+          <p role="status" className="mt-1 text-xs text-muted-foreground">
+            Max is billed separately through Extra Usage on this plan.
+          </p>
+        )}
       {error && (
         <p role="alert" className="text-xs text-destructive">
           {error}

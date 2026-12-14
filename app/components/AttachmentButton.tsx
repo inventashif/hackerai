@@ -6,6 +6,7 @@ import {
 } from "@/components/ui/popover";
 import { TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import * as TooltipPrimitive from "@radix-ui/react-tooltip";
+import { getUploadLimitsForMode } from "@/lib/utils/upload-policy";
 import { Plus } from "lucide-react";
 import { useGlobalState } from "../contexts/GlobalState";
 import { useEffect, useRef, useState } from "react";
@@ -21,7 +22,8 @@ export const AttachmentButton = ({
   onAttachClick,
   disabled = false,
 }: AttachmentButtonProps) => {
-  const { subscription, isCheckingProPlan } = useGlobalState();
+  const { subscription, isCheckingProPlan, chatMode } = useGlobalState();
+  const limits = getUploadLimitsForMode(chatMode);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const capturedImpressionRef = useRef(false);
 
@@ -76,7 +78,11 @@ export const AttachmentButton = ({
           </Button>
         </TooltipTrigger>
         <TooltipContent>
-          <p>Add files</p>
+          <p>Add files · Up to {limits.maxFileSizeBytes / 1048576} MB each</p>
+          <p>
+            Model images · PNG, JPEG, WebP or GIF up to{" "}
+            {limits.maxProviderImageSizeBytes / 1048576} MB
+          </p>
         </TooltipContent>
       </TooltipPrimitive.Root>
     );

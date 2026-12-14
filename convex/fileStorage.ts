@@ -188,7 +188,7 @@ export const getFileMetadataByFileIds = query({
 
 /**
  * Get file content and metadata by file IDs using service key (for backend processing)
- * Only returns content for non-image, non-PDF files
+ * Returns extracted text, including PDFs, for owner-checked attachments
  */
 export const getFileContentByFileIds = query({
   args: {
@@ -226,16 +226,14 @@ export const getFileContentByFileIds = query({
         };
       }
 
-      // Only return content for non-image, non-PDF files
       // Note: Supported image formats don't have content, unsupported images may have extracted content
       const isSupportedImage = isSupportedImageMediaType(file.media_type);
-      const isPdf = file.media_type === "application/pdf";
 
       return {
         id: args.fileIds[index],
         name: file.name,
         mediaType: file.media_type,
-        content: isSupportedImage || isPdf ? null : (file.content ?? null),
+        content: isSupportedImage ? null : (file.content ?? null),
         tokenSize: file.file_token_size,
       };
     });

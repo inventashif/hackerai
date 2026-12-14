@@ -117,7 +117,7 @@ describe("SidebarHeaderContent", () => {
     expect(
       screen.getByRole("link", { name: `Inventashif ${label} home` }),
     ).toBeInTheDocument();
-    expect(screen.queryByTestId("hackerai-svg")).not.toBeInTheDocument();
+    expect(screen.getByTestId("hackerai-svg")).toBeInTheDocument();
     expect(screen.getByText("Inventashif")).toBeInTheDocument();
     expect(screen.getByText(label)).toBeInTheDocument();
   });

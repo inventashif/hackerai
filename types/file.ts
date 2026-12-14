@@ -28,6 +28,8 @@ export interface LocalDesktopFile {
 
 export interface UploadedFileState {
   file: File | LocalDesktopFile;
+  uploadId?: string;
+  uploadStage?: "Preparing" | "Uploading" | "Saving";
   uploading: boolean;
   uploaded: boolean;
   error?: string;
@@ -72,6 +74,7 @@ export interface FilePartRendererProps {
 export interface FileUploadPreviewProps {
   uploadedFiles: UploadedFileState[];
   onRemoveFile: (index: number) => void;
+  onRetryFile?: (index: number) => void;
   onUpdateGeneratedTextFile?: (index: number, content: string) => void;
   onShowGeneratedTextInField?: (index: number, content: string) => void;
   generatedTextAttachmentsAvailable?: boolean;
@@ -104,7 +107,7 @@ export interface FileItemChunk {
 export type SupportedFileType = "pdf" | "csv" | "json" | "txt" | "md" | "docx";
 
 export interface ProcessFileOptions {
-  fileType: SupportedFileType;
+  fileType: SupportedFileType | "unknown";
   prepend?: string; // For markdown files
   fileName?: string; // For file type detection (e.g., .doc vs .docx)
 }

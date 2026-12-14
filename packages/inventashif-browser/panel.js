@@ -17,6 +17,8 @@ const attached = () =>
   Array.from(clips.values()).filter((x) => x.include.checked);
 function controls() {
   const live = !!chat && !local();
+  $("mode").disabled = !live || !!pending;
+  $("grant").hidden = !live || $("mode").value !== "task";
   $("welcome").hidden = !!chat || local();
   $("chat").hidden = !live;
   $("composer").hidden = local();
@@ -52,6 +54,7 @@ function clearClips() {
 }
 function reset(reason) {
   clearTimeout(lease);
+  $("permission").close();
   if (chat) {
     clearClips();
     $("mode").value = "ask";
@@ -185,12 +188,49 @@ function toggleSettings() {
   if (!$("options").hidden) $("options").scrollIntoView();
 }
 $("settings").onclick = $("modeLabel").onclick = toggleSettings;
-$("mode").onchange = () => {
+function setMode(mode) {
+  $("mode").value = mode;
   $("policy").textContent = policy();
   $("review").close();
   controls();
+}
+let requestedChat;
+$("mode").onchange = () => {
+  const mode = $("mode").value;
+  if (!chat || local() || pending) return setMode("ask");
+  if (mode !== "task") return setMode(mode);
+  // No elevated behavior while the confirmation is open, including Escape.
+  setMode("ask");
+  requestedChat = chat;
+  $("profileCheck").checked = false;
+  $("allow").disabled = true;
+  $("permission").showModal();
+};
+$("profileCheck").onchange = () => {
+  $("allow").disabled = !$("profileCheck").checked;
+};
+$("deny").onclick = () => $("permission").close();
+$("allow").onclick = () => {
+  if (
+    !$("permission").open ||
+    !chat ||
+    chat !== requestedChat ||
+    !$("profileCheck").checked ||
+    local() ||
+    pending
+  )
+    return;
+  $("permission").close();
+  setMode("task");
+  $("grant").scrollIntoView({ block: "nearest" });
+};
+$("revoke").onclick = () => {
+  setMode("ask");
+  clearClips();
+  status("Permission ended. Review is required before sending.");
 };
 $("privacy").onchange = async () => {
+  $("permission").close();
   clearClips();
   if (local() && chat) port.postMessage({ type: "disconnect", chatId: chat });
   $("mode").value = "ask";
@@ -208,7 +248,7 @@ $("clear").onclick = () => {
   status("Local excerpts cleared.");
 };
 $("input").oninput = controls;
-function addClip(kind, text) {
+function addClip(kind, text, notice = "") {
   const value = minimize(text, $("privacy").value).trim().slice(0, LIMIT);
   if (!value) return status("No text found. Try another selection.");
   if ([...clips.values()].some((item) => item.box.value === value))
@@ -245,6 +285,11 @@ function addClip(kind, text) {
   box.value = value;
   header.append(label, remove);
   wrapper.append(header, box);
+  if (notice) {
+    const note = document.createElement("p");
+    note.textContent = notice;
+    wrapper.append(note);
+  }
   clips.set(id, { include, kind, name, box, original: value });
   $("clips").append(wrapper);
   wrapper.scrollIntoView({ block: "nearest" });
@@ -265,14 +310,19 @@ async function capture(kind, read) {
   controls();
   status("Processing on this device…");
   try {
-    const text = await read();
-    if (version === revision) addClip(kind, text);
+    const result = await read();
+    if (version === revision) {
+      if (typeof result === "string") addClip(kind, result);
+      else addClip(kind, result.text, result.notice);
+    }
   } catch (error) {
     if (version === revision)
       status(
-        kind === "file" || kind === "screen"
-          ? "Could not read that file or image. Try a smaller, unlocked file or grant tab access."
-          : error.message,
+        kind === "file"
+          ? error.message
+          : kind === "screen"
+            ? "Could not read this image. Grant tab access and try again."
+            : error.message,
       );
   } finally {
     processing = false;

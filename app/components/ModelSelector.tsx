@@ -1,6 +1,8 @@
 "use client";
 
 import {
+  Star,
+  Search,
   Brain,
   Check,
   ChevronDown,
@@ -33,7 +35,9 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import { useAuth } from "@workos-inc/authkit-nextjs/components";
+import { toast } from "sonner";
 import { useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import {
@@ -461,8 +465,18 @@ const ModelOptionButton = ({
 
 // ── Model option list ──────────────────────────────────────────────
 
+function readFavorites(key: string | null): string[] {
+  if (!key) return [];
+  try {
+    const ids: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
+    return Array.isArray(ids) ? ids.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
 const ModelOptionList = ({
-  options,
+  options: allOptions,
   value,
   isAuto,
   isFreeUser,
@@ -473,13 +487,13 @@ const ModelOptionList = ({
   onSelect,
   onClose,
   mobile = false,
-  kiroModels,
+  kiroModels: allKiro,
   kiroModelsLoading,
-  coarenaModels,
+  coarenaModels: allCoarena,
   coarenaModelsLoading,
-  customModels,
+  customModels: allCustom,
   customModelsLoading,
-  subqModels,
+  subqModels: allSubq,
 }: {
   options: ModelOption[];
   value: SelectedModel;
@@ -499,270 +513,394 @@ const ModelOptionList = ({
   customModels?: ModelOption[] | null;
   customModelsLoading?: boolean;
   subqModels?: ModelOption[] | null;
-}) => (
-  <div className="flex flex-col gap-px">
-    {isFreeUser ? (
-      <>
-        <a
-          href="#pricing"
-          onClick={(event) => {
-            event.preventDefault();
-            onClose();
-            redirectToPricing({
-              surface: mobile ? "model_selector_mobile" : "model_selector",
-              source: "model_gate",
-              from_tier: "free",
-              cta_text: "Get access to paid models",
-            });
-          }}
-          className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-2 transition-colors hover:bg-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        >
-          <span className="text-sm font-semibold text-foreground">
-            Get access to paid models
-          </span>
-          <ChevronRight className="h-4 w-4 text-primary shrink-0" />
-        </a>
-        <div className="my-1.5 border-b border-border/50" />
-      </>
-    ) : (
-      <>
-        <AutoOptionButton
-          isSelected={isAuto}
-          onSelect={onAutoSelect}
-          mobile={mobile}
+}) => {
+  // Keep search local to the open list. It must never change the active
+  // model or the catalogue used by the subscription checks.
+  const [search, setSearch] = useState("");
+  const { user } = useAuth();
+  const key = user?.id ? "inventashif-model-favorites:" + user.id : null;
+  const [saved, setSaved] = useState(() => ({ key, ids: readFavorites(key) }));
+  const favorites = saved.key === key ? saved.ids : readFavorites(key);
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const currentId = isAuto ? "auto" : value;
+  const starred = favorites.includes(currentId);
+  function toggleFavorite() {
+    if (!key) return;
+    const ids = starred
+      ? favorites.filter((id) => id !== currentId)
+      : [...favorites, currentId];
+    try {
+      localStorage.setItem(key, JSON.stringify(ids));
+      setSaved({ key, ids });
+    } catch {
+      toast.error("Could not save favorites on this device.");
+    }
+  }
+  const query = search.trim().toLowerCase();
+  const words = query.split(/\s+/);
+  function filter(provider: string, models?: ModelOption[] | null) {
+    if (!query && !favoritesOnly) return models ?? [];
+    return (models ?? []).filter(({ id, label, poweredBy }) => {
+      if (favoritesOnly && !favorites.includes(id)) return false;
+      const text = [provider, label, poweredBy].join(" ").toLowerCase();
+      return words.every((word) => text.includes(word));
+    });
+  }
+  const options = filter("Inventashif", allOptions);
+  const subqModels = filter("SubQ.ai", allSubq);
+  const kiroModels = filter("Kiro", allKiro);
+  const coarenaModels = filter("CoArena", allCoarena);
+  const customModels = filter("Custom provider", allCustom);
+  const showAuto =
+    !isFreeUser &&
+    "auto".includes(query) &&
+    (!favoritesOnly || favorites.includes("auto"));
+  const showUpgrade = isFreeUser && !query && !favoritesOnly;
+  const noMatches =
+    !showAuto &&
+    ![options, subqModels, kiroModels, coarenaModels, customModels].some(
+      (group) => group.length,
+    ) &&
+    !kiroModelsLoading &&
+    !coarenaModelsLoading &&
+    !customModelsLoading &&
+    allSubq !== null;
+  return (
+    <>
+      <label className="mb-1 flex shrink-0 items-center gap-2 rounded-xl bg-muted px-3 text-muted-foreground focus-within:ring-2 focus-within:ring-ring">
+        <Search className="size-4 shrink-0" aria-hidden />
+        <input
+          type="search"
+          aria-label="Search models"
+          placeholder="Search models or providers…"
+          autoComplete="off"
+          spellCheck={false}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          className="h-10 w-full min-w-0 bg-transparent text-base text-foreground placeholder:text-muted-foreground focus-visible:outline-none md:text-sm"
         />
-        <div className="my-1 border-b border-border/50" />
-      </>
-    )}
-
-    {options.map((option) => {
-      const isSelected = value === option.id;
-      const isLocked = isModelLockedForSubscription(
-        subscription,
-        option.id,
-        maxModelExtraUsageAvailable,
-      );
-      const isPending = isMaxModel(option.id) && maxModelEntitlementLoading;
-      const showUpgradeTooltip =
-        isLocked &&
-        !mobile &&
-        !(isMaxModel(option.id) && maxModelEntitlementLoading);
-
-      if (!showUpgradeTooltip) {
-        return (
-          <div key={option.id}>
-            <ModelOptionButton
-              option={option}
-              isSelected={isSelected}
-              isLocked={isLocked}
-              isPending={isPending}
-              subscription={subscription}
-              onSelect={onSelect}
+      </label>
+      {key && !isFreeUser && (
+        <div className="flex shrink-0 items-center justify-between gap-1 p-1 text-xs">
+          <button
+            type="button"
+            aria-pressed={favoritesOnly}
+            onClick={() => setFavoritesOnly(!favoritesOnly)}
+            className="rounded-full px-3 py-2 font-medium hover:bg-muted aria-pressed:bg-accent"
+          >
+            Favorites
+          </button>
+          <button
+            type="button"
+            aria-pressed={starred}
+            onClick={toggleFavorite}
+            className="flex items-center gap-1 rounded-full px-2 py-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+          >
+            <Star
+              aria-hidden
+              className={starred ? "size-4 fill-current text-link" : "size-4"}
+            />
+            {starred ? "Unstar selected" : "Star selected"}
+          </button>
+        </div>
+      )}
+      <div className="min-h-0 overflow-y-auto overscroll-contain p-1">
+        {query && allSubq === null && (
+          <p className="p-2 text-sm text-muted-foreground" role="status">
+            Loading SubQ models…
+          </p>
+        )}
+        {noMatches && (
+          <div
+            role="status"
+            className="space-y-2 px-2 py-6 text-center text-sm"
+          >
+            <p>
+              {favoritesOnly && !query
+                ? favorites.length
+                  ? "No favorites available in this mode"
+                  : "Star the selected model to save it here"
+                : "No matching models"}
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setFavoritesOnly(false);
+              }}
+              className="rounded text-link underline underline-offset-4 hover:text-foreground"
+            >
+              {favoritesOnly ? "Show all models" : "Clear search"}
+            </button>
+          </div>
+        )}
+        {showUpgrade ? (
+          <>
+            <a
+              href="#pricing"
+              onClick={(event) => {
+                event.preventDefault();
+                onClose();
+                redirectToPricing({
+                  surface: mobile ? "model_selector_mobile" : "model_selector",
+                  source: "model_gate",
+                  from_tier: "free",
+                  cta_text: "Get access to paid models",
+                });
+              }}
+              className="flex items-center justify-between rounded-lg border border-primary/40 bg-primary/10 px-2.5 py-2 transition-colors hover:bg-primary/20 cursor-pointer focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+            >
+              <span className="text-sm font-semibold text-foreground">
+                Get access to paid models
+              </span>
+              <ChevronRight className="h-4 w-4 text-link shrink-0" />
+            </a>
+            <div className="my-1.5 border-b border-border/50" />
+          </>
+        ) : showAuto ? (
+          <>
+            <AutoOptionButton
+              isSelected={isAuto}
+              onSelect={onAutoSelect}
               mobile={mobile}
             />
-          </div>
-        );
-      }
+            <div className="my-1 border-b border-border/50" />
+          </>
+        ) : null}
 
-      return (
-        <Tooltip key={option.id}>
-          <TooltipTrigger asChild>
-            <div>
+        {options.map((option) => {
+          const isSelected = value === option.id;
+          const isLocked = isModelLockedForSubscription(
+            subscription,
+            option.id,
+            maxModelExtraUsageAvailable,
+          );
+          const isPending = isMaxModel(option.id) && maxModelEntitlementLoading;
+          const showUpgradeTooltip =
+            isLocked &&
+            !mobile &&
+            !(isMaxModel(option.id) && maxModelEntitlementLoading);
+
+          if (!showUpgradeTooltip) {
+            return (
+              <div key={option.id}>
+                <ModelOptionButton
+                  option={option}
+                  isSelected={isSelected}
+                  isLocked={isLocked}
+                  isPending={isPending}
+                  subscription={subscription}
+                  onSelect={onSelect}
+                  mobile={mobile}
+                />
+              </div>
+            );
+          }
+
+          return (
+            <Tooltip key={option.id}>
+              <TooltipTrigger asChild>
+                <div>
+                  <ModelOptionButton
+                    option={option}
+                    isSelected={isSelected}
+                    isLocked={isLocked}
+                    isPending={false}
+                    subscription={subscription}
+                    onSelect={onSelect}
+                    mobile={mobile}
+                  />
+                </div>
+              </TooltipTrigger>
+              <TooltipContent
+                side="right"
+                sideOffset={12}
+                align="start"
+                className="bg-popover text-popover-foreground border border-border shadow-lg rounded-xl px-4 py-3 max-w-[240px] space-y-1.5 [&_svg]:!hidden"
+              >
+                {option.description ? (
+                  <p className="text-sm font-semibold text-foreground leading-snug">
+                    {option.description}
+                  </p>
+                ) : (
+                  <p className="text-sm font-semibold text-foreground leading-snug">
+                    {option.label}
+                  </p>
+                )}
+                {option.poweredBy && (
+                  <p className="text-xs text-muted-foreground">
+                    Powered by {option.poweredBy}
+                  </p>
+                )}
+                <p className="text-xs text-muted-foreground leading-relaxed pt-1">
+                  <a
+                    href={
+                      isMaxModel(option.id) &&
+                      canUnlockMaxWithExtraUsage(subscription)
+                        ? "#extra-usage"
+                        : "#pricing"
+                    }
+                    onClick={(event) => {
+                      event.preventDefault();
+                      onClose();
+                      handleLockedModelCta({
+                        mobile,
+                        option,
+                        subscription,
+                      });
+                    }}
+                    className="text-foreground underline underline-offset-2 hover:text-foreground/80"
+                    tabIndex={0}
+                  >
+                    {getLockedModelCta(option.id, subscription)}
+                  </a>
+                  {isMaxModel(option.id) ? " for Max mode." : " to unlock."}
+                </p>
+              </TooltipContent>
+            </Tooltip>
+          );
+        })}
+
+        {subqModels && subqModels.length > 0 ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-wider text-muted-foreground">
+              SUBQ.AI
+            </div>
+            {subqModels.map((option) => (
               <ModelOptionButton
+                key={option.id}
                 option={option}
-                isSelected={isSelected}
-                isLocked={isLocked}
+                isSelected={value === option.id}
+                isLocked={false}
                 isPending={false}
                 subscription={subscription}
                 onSelect={onSelect}
                 mobile={mobile}
               />
+            ))}
+          </>
+        ) : null}
+
+        {/* Kiro models — served by the local Kiro Gateway */}
+        {kiroModels && kiroModels.length > 0 ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="px-2 pt-1 pb-0.5">
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground">
+                KIRO GATEWAY — FREE-TIER MODELS
+              </span>
             </div>
-          </TooltipTrigger>
-          <TooltipContent
-            side="right"
-            sideOffset={12}
-            align="start"
-            className="bg-popover text-popover-foreground border border-border shadow-lg rounded-xl px-4 py-3 max-w-[240px] space-y-1.5 [&_svg]:!hidden"
-          >
-            {option.description ? (
-              <p className="text-sm font-semibold text-foreground leading-snug">
-                {option.description}
+            {kiroModels.map((option) => (
+              <div key={option.id}>
+                <ModelOptionButton
+                  option={option}
+                  isSelected={value === option.id}
+                  isLocked={false}
+                  isPending={false}
+                  subscription={subscription}
+                  onSelect={onSelect}
+                  mobile={mobile}
+                />
+              </div>
+            ))}
+          </>
+        ) : kiroModelsLoading ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" /> Loading Kiro models…
+            </div>
+          </>
+        ) : null}
+
+        {coarenaModels && coarenaModels.length > 0 ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="px-2 pt-1 pb-0.5">
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground">
+                COARENA — FREE-PLAN MODELS
+              </span>
+              <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                CoArena stores prompts and replies and may use them in datasets.{" "}
+                <a
+                  href="https://coarena.ai/developers"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  Details
+                </a>
               </p>
-            ) : (
-              <p className="text-sm font-semibold text-foreground leading-snug">
-                {option.label}
-              </p>
-            )}
-            {option.poweredBy && (
-              <p className="text-xs text-muted-foreground">
-                Powered by {option.poweredBy}
-              </p>
-            )}
-            <p className="text-xs text-muted-foreground leading-relaxed pt-1">
-              <a
-                href={
-                  isMaxModel(option.id) &&
-                  canUnlockMaxWithExtraUsage(subscription)
-                    ? "#extra-usage"
-                    : "#pricing"
-                }
-                onClick={(event) => {
-                  event.preventDefault();
-                  onClose();
-                  handleLockedModelCta({
-                    mobile,
-                    option,
-                    subscription,
-                  });
-                }}
-                className="text-foreground underline underline-offset-2 hover:text-foreground/80"
-                tabIndex={0}
-              >
-                {getLockedModelCta(option.id, subscription)}
-              </a>
-              {isMaxModel(option.id) ? " for Max mode." : " to unlock."}
-            </p>
-          </TooltipContent>
-        </Tooltip>
-      );
-    })}
+            </div>
+            {coarenaModels.map((option) => (
+              <div key={option.id}>
+                <ModelOptionButton
+                  option={option}
+                  isSelected={value === option.id}
+                  isLocked={false}
+                  isPending={false}
+                  subscription={subscription}
+                  onSelect={onSelect}
+                  mobile={mobile}
+                />
+              </div>
+            ))}
+          </>
+        ) : coarenaModelsLoading ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" /> Loading CoArena
+              models…
+            </div>
+          </>
+        ) : null}
 
-    {subqModels && subqModels.length > 0 ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-          SUBQ.AI
-        </div>
-        {subqModels.map((option) => (
-          <ModelOptionButton
-            key={option.id}
-            option={option}
-            isSelected={value === option.id}
-            isLocked={false}
-            isPending={false}
-            subscription={subscription}
-            onSelect={onSelect}
-            mobile={mobile}
-          />
-        ))}
-      </>
-    ) : null}
-
-    {/* Kiro models — served by the local Kiro Gateway */}
-    {kiroModels && kiroModels.length > 0 ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="px-2 pt-1 pb-0.5">
-          <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            KIRO GATEWAY — FREE-TIER MODELS
-          </span>
-        </div>
-        {kiroModels.map((option) => (
-          <div key={option.id}>
-            <ModelOptionButton
-              option={option}
-              isSelected={value === option.id}
-              isLocked={false}
-              isPending={false}
-              subscription={subscription}
-              onSelect={onSelect}
-              mobile={mobile}
-            />
-          </div>
-        ))}
-      </>
-    ) : kiroModelsLoading ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading Kiro models…
-        </div>
-      </>
-    ) : null}
-
-    {coarenaModels && coarenaModels.length > 0 ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="px-2 pt-1 pb-0.5">
-          <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            COARENA — FREE-PLAN MODELS
-          </span>
-          <p className="mt-1 text-xs leading-snug text-muted-foreground">
-            CoArena stores prompts and replies and may use them in datasets.{" "}
-            <a
-              href="https://coarena.ai/developers"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="underline underline-offset-2 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              Details
-            </a>
-          </p>
-        </div>
-        {coarenaModels.map((option) => (
-          <div key={option.id}>
-            <ModelOptionButton
-              option={option}
-              isSelected={value === option.id}
-              isLocked={false}
-              isPending={false}
-              subscription={subscription}
-              onSelect={onSelect}
-              mobile={mobile}
-            />
-          </div>
-        ))}
-      </>
-    ) : coarenaModelsLoading ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading CoArena models…
-        </div>
-      </>
-    ) : null}
-
-    {customModels && customModels.length > 0 ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="px-2 pt-1 pb-0.5">
-          <span className="text-[11px] font-semibold tracking-widest text-muted-foreground/70">
-            CUSTOM PROVIDER
-          </span>
-        </div>
-        {customModels.map((option) => (
-          <div key={option.id}>
-            <ModelOptionButton
-              option={option}
-              isSelected={value === option.id}
-              // The user pays for their own endpoint, so there is no
-              // per-model subscription lock. Free users never reach this
-              // list (see `useCustomModels` gating).
-              isLocked={false}
-              isPending={false}
-              subscription={subscription}
-              onSelect={onSelect}
-              mobile={mobile}
-            />
-          </div>
-        ))}
-      </>
-    ) : customModelsLoading ? (
-      <>
-        <div className="my-1 border-b border-border/50" />
-        <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
-          <Loader2 className="h-3 w-3 animate-spin" /> Loading custom models…
-        </div>
-      </>
-    ) : null}
-  </div>
-);
+        {customModels && customModels.length > 0 ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="px-2 pt-1 pb-0.5">
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground">
+                CUSTOM PROVIDER
+              </span>
+            </div>
+            {customModels.map((option) => (
+              <div key={option.id}>
+                <ModelOptionButton
+                  option={option}
+                  isSelected={value === option.id}
+                  // The user pays for their own endpoint, so there is no
+                  // per-model subscription lock. Free users never reach this
+                  // list (see `useCustomModels` gating).
+                  isLocked={false}
+                  isPending={false}
+                  subscription={subscription}
+                  onSelect={onSelect}
+                  mobile={mobile}
+                />
+              </div>
+            ))}
+          </>
+        ) : customModelsLoading ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" /> Loading custom
+              models…
+            </div>
+          </>
+        ) : null}
+      </div>
+    </>
+  );
+};
 
 // ── Main component ─────────────────────────────────────────────────
 
 export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
   const [open, setOpen] = useState(false);
+  const sheetTitle = useRef<HTMLHeadingElement>(null);
   const [maxAccessDialogOpen, setMaxAccessDialogOpen] = useState(false);
   const { subscription } = useGlobalState();
   const isMobile = Boolean(useIsMobile());
@@ -820,6 +958,9 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
         coarenaModels !== null &&
         !coarenaModels.some((model) => model.id === displayValue))
     ) {
+      toast.info(
+        "The selected provider model is unavailable. Switched to Auto.",
+      );
       onChange("auto");
     }
   }, [
@@ -952,7 +1093,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
       onClick={isMobile ? () => setOpen(true) : undefined}
       aria-expanded={isMobile ? open : undefined}
       aria-haspopup={isMobile ? "dialog" : undefined}
-      className="h-7 max-w-[90px] shrink gap-1 rounded-md bg-transparent px-2 text-sm font-medium hover:bg-muted/30 focus-visible:ring-1 sm:max-w-none"
+      className="h-9 max-w-[112px] shrink gap-1 rounded-xl bg-muted px-2.5 text-sm font-medium hover:bg-accent focus-visible:ring-2 sm:max-w-[200px]"
     >
       <span className="truncate">{compactTriggerLabel}</span>
       <ChevronDown
@@ -1007,10 +1148,16 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetContent
             side="bottom"
-            className="rounded-t-2xl px-3 pb-8 pt-0 overscroll-contain"
+            className="max-h-[85dvh] gap-2 rounded-t-2xl px-3 pb-[max(1rem,env(safe-area-inset-bottom))] pt-0 overscroll-contain"
+            onOpenAutoFocus={(event) => {
+              event.preventDefault();
+              sheetTitle.current?.focus();
+            }}
           >
             <SheetHeader className="pb-1 pt-4">
-              <SheetTitle className="text-base">Select Model</SheetTitle>
+              <SheetTitle ref={sheetTitle} tabIndex={-1} className="text-base">
+                Select Model
+              </SheetTitle>
               <SheetDescription className="sr-only">
                 Choose a model
               </SheetDescription>
@@ -1047,8 +1194,9 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>{trigger}</PopoverTrigger>
         <PopoverContent
-          className="w-[270px] p-1.5 rounded-xl max-h-[70vh] overflow-y-auto"
-          align="start"
+          className="flex w-[min(21rem,calc(100vw-2rem))] max-h-[min(70dvh,var(--radix-popover-content-available-height))] flex-col rounded-2xl p-2"
+          align="end"
+          collisionPadding={12}
         >
           <ModelOptionList
             options={options}

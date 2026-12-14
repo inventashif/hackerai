@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { ThemeProvider } from "next-themes";
 import localFont from "next/font/local";
 // NOTE (health-check 2026-10-29): self-hosted Geist instead of next/font/google.
 // The sandbox egress proxy is too slow for Next's font downloads (proxy fetch
@@ -175,9 +176,17 @@ export default async function RootLayout({
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
       </head>
       <body className="antialiased h-full">
-        <ConvexClientProvider initialAuth={initialAuth}>
-          {content}
-        </ConvexClientProvider>
+        <ThemeProvider
+          attribute="class"
+          storageKey="inventashif-appearance"
+          defaultTheme="dark"
+          enableSystem
+          disableTransitionOnChange
+        >
+          <ConvexClientProvider initialAuth={initialAuth}>
+            {content}
+          </ConvexClientProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

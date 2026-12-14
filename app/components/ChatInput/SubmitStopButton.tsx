@@ -10,7 +10,7 @@ import type { ChatMode } from "@/types/chat";
 import type { UploadedFileState } from "@/types/file";
 
 const BASE_BUTTON_CLASSES =
-  "rounded-full p-0 w-8 h-8 min-w-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:hover:scale-105 motion-safe:active:scale-95";
+  "rounded-full p-0 size-9 min-w-0 motion-safe:transition-transform motion-safe:duration-150 motion-safe:hover:scale-105 motion-safe:active:scale-95";
 
 const FREE_STOP_BUTTON_VARIANT_CLASSES: Record<ChatMode, string> = {
   agent:
@@ -46,7 +46,7 @@ function getSubmitButtonVariantClasses(
   if (isPaid && mode === "ask") {
     return "bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:bg-emerald-400/10 dark:hover:bg-emerald-400/20 dark:text-emerald-400 focus-visible:ring-emerald-500";
   }
-  return "";
+  return "bg-action text-on-action hover:opacity-90 disabled:opacity-60";
 }
 
 function getSendButtonTooltip(
@@ -57,7 +57,7 @@ function getSendButtonTooltip(
 ): string {
   if (sendDisabledReason) return sendDisabledReason;
   if (!isOnline) return "Reconnect to send";
-  if (hasFileErrors) return "Remove failed files to send";
+  if (hasFileErrors) return "Retry or remove failed files to send";
   if (isUploading) return "File upload pending";
   return "Send (⏎)";
 }
@@ -96,6 +96,15 @@ export function SubmitStopButton({
   useHotkeys(
     "ctrl+c",
     (e) => {
+      // Copy must still work while a reply is streaming.
+      const field = document.activeElement;
+      if (
+        window.getSelection()?.toString() ||
+        ((field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement) &&
+          field.selectionStart !== field.selectionEnd)
+      )
+        return;
       e.preventDefault();
       onStop();
     },
@@ -103,7 +112,7 @@ export function SubmitStopButton({
       enabled: isGenerating && !hideStop,
       enableOnFormTags: true,
       enableOnContentEditable: true,
-      preventDefault: true,
+
       description: "Stop AI generation",
     },
     [isGenerating, onStop],

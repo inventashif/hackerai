@@ -170,7 +170,7 @@ export function SandboxSelector({
     size === "md"
       ? "h-9 px-3 gap-2 text-sm font-medium rounded-md bg-transparent hover:bg-muted/30 focus-visible:ring-1 min-w-0 shrink"
       : size === "toolbar"
-        ? "h-7 px-2 gap-1 text-sm font-medium rounded-md bg-transparent hover:bg-muted/30 focus-visible:ring-1 min-w-0 shrink"
+        ? "h-9 px-2 gap-1 text-[13px] font-medium rounded-xl bg-transparent hover:bg-accent focus-visible:ring-1 min-w-0 max-w-36 shrink"
         : "h-7 px-2 gap-1 text-xs font-medium rounded-md bg-transparent hover:bg-muted/30 focus-visible:ring-1 min-w-0 shrink";
 
   const iconClassName = size === "md" ? "h-4 w-4 shrink-0" : "h-3 w-3 shrink-0";
@@ -228,7 +228,7 @@ export function SandboxSelector({
                 </div>
               </div>
               {isFreeUser ? (
-                <span className="text-[10px] font-semibold bg-primary/10 text-primary px-1.5 py-0.5 rounded">
+                <span className="text-[10px] font-semibold bg-premium-bg text-premium-text px-1.5 py-0.5 rounded">
                   Pro
                 </span>
               ) : (

@@ -1,0 +1,31 @@
+.orbit {
+  --orbit-ice: #285c96;
+  --orbit-blue: #467ebc;
+  --orbit-mint: #458350;
+  --orbit-core: #dbe7f5;
+  display: block;
+  width: 100%;
+  height: auto;
+  pointer-events: none;
+}
+:global(.dark) .orbit {
+  --orbit-ice: #eef9ff;
+  --orbit-blue: #7cbaff;
+  --orbit-mint: #bbfa8e;
+  --orbit-core: #142744;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .orbit {
+    animation: settle 1050ms cubic-bezier(0.2, 0.7, 0.1, 1) both;
+  }
+}
+@keyframes settle {
+  from {
+    opacity: 0.1;
+    transform: translateY(8px) rotate(-12deg) scale(0.94);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}

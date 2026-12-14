@@ -487,6 +487,51 @@ describe("processMessageFiles image size guards", () => {
     ]);
   });
 
+  it.each(["ask", "agent"] as const)(
+    "uses owner-checked PDF text for SubQ in %s without losing the staged copy",
+    async (mode) => {
+      mockConvexAction.mockResolvedValue([
+        fileUrlInfo("https://storage.example/project.pdf", {
+          sizeBytes: 1024,
+          mediaType: "application/pdf",
+          name: "project.pdf",
+        }),
+      ]);
+      mockConvexQuery.mockResolvedValue([
+        {
+          id: "docid",
+          name: "project.pdf",
+          mediaType: "application/pdf",
+          content: "River 54",
+          tokenSize: 4,
+        },
+      ]);
+      const result = await processMessageFiles(
+        makeMessage({
+          type: "file",
+          fileId: "docid",
+          mediaType: "application/pdf",
+          name: "project.pdf",
+          size: 1024,
+        }),
+        mode,
+        "user123",
+        "/home/user/upload",
+        "pro",
+        false,
+        undefined,
+        true,
+      );
+      expect(mockConvexQuery).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ userId: "user123", fileIds: ["docid"] }),
+      );
+      expect(JSON.stringify(result.messages)).toContain("River 54");
+      expect(result.containsPdfFiles).toBe(false);
+      expect(result.sandboxFiles).toHaveLength(mode === "ask" ? 0 : 1);
+    },
+  );
+
   it("keeps Agent PDFs provider-visible while still staging a sandbox copy", async () => {
     mockConvexAction.mockResolvedValue([
       fileUrlInfo("https://storage.example/report.pdf", {

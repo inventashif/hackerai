@@ -34,7 +34,14 @@ export type ConversationDraftStore = {
   userId?: string;
 };
 
-export const CONVERSATION_DRAFTS_STORAGE_KEY = "conversation_drafts";
+// The original shared key has no reliable owner. Never attribute it to
+// whoever signs in next, including a signed-out visitor.
+const LEGACY_DRAFT_KEY = "conversation_drafts";
+export const CONVERSATION_DRAFTS_STORAGE_KEY = "conversation_drafts:v2";
+const draftStorageKey = (userId?: string) =>
+  userId
+    ? CONVERSATION_DRAFTS_STORAGE_KEY + ":" + userId
+    : CONVERSATION_DRAFTS_STORAGE_KEY;
 export const NULL_THREAD_DRAFT_ID = "null_thread";
 export const CHAT_MODE_STORAGE_KEY = "chat_mode";
 export const SIDEBAR_OPEN_PROJECT_IDS_STORAGE_KEY =
@@ -378,20 +385,27 @@ const parseDraftStore = (raw: string | null): ConversationDraftStore => {
   }
 };
 
-export const readDraftStore = (): ConversationDraftStore => {
+export const readDraftStore = (userId?: string): ConversationDraftStore => {
   if (!isBrowser()) return { drafts: [] };
 
   try {
-    const raw = window.localStorage.getItem(CONVERSATION_DRAFTS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(draftStorageKey(userId));
     // Reuse the parsed snapshot while still noticing replacements from another
     // tab or direct localStorage writes in this one.
-    if (draftStoreMemory?.raw === raw) return draftStoreMemory.store;
+    if (
+      draftStoreMemory?.raw === raw &&
+      draftStoreMemory.store.userId === userId
+    )
+      return draftStoreMemory.store;
 
     const store = parseDraftStore(raw);
+    if (store.userId !== userId) return { drafts: [], userId };
     draftStoreMemory = { raw, store };
     return store;
   } catch {
-    return draftStoreMemory?.store ?? { drafts: [] };
+    return draftStoreMemory && draftStoreMemory.store.userId === userId
+      ? draftStoreMemory.store
+      : { drafts: [], userId };
   }
 };
 
@@ -401,7 +415,7 @@ export const writeDraftStore = (store: ConversationDraftStore): void => {
   try {
     const raw = JSON.stringify({ drafts: store.drafts, userId: store.userId });
     draftStoreMemory = { raw, store };
-    window.localStorage.setItem(CONVERSATION_DRAFTS_STORAGE_KEY, raw);
+    window.localStorage.setItem(draftStorageKey(store.userId), raw);
   } catch {
     // ignore
   }
@@ -552,13 +566,16 @@ export const writeReasoningTier = (tier: ReasoningTier): void => {
   }
 };
 
-export const getDraftContentById = (id: string): string | null => {
-  const store = readDraftStore();
+export const getDraftContentById = (
+  id: string,
+  userId?: string,
+): string | null => {
+  const store = readDraftStore(userId);
   const entry = store.drafts.find((d) => d.id === id);
   return entry ? entry.content : null;
 };
 
-const normalizeDraftAttachments = (
+export const normalizeDraftAttachments = (
   attachments: unknown,
 ): ConversationDraftAttachment[] => {
   if (!Array.isArray(attachments)) return [];
@@ -629,21 +646,23 @@ const normalizeDraftAttachments = (
 
 export const getDraftAttachmentsById = (
   id: string,
+  userId?: string,
 ): ConversationDraftAttachment[] => {
-  const store = readDraftStore();
+  const store = readDraftStore(userId);
   const entry = store.drafts.find((d) => d.id === id);
   return normalizeDraftAttachments(entry?.attachments);
 };
 
-export const hasDraftAttachmentsById = (id: string): boolean =>
-  getDraftAttachmentsById(id).length > 0;
+export const hasDraftAttachmentsById = (id: string, userId?: string): boolean =>
+  getDraftAttachmentsById(id, userId).length > 0;
 
 export const upsertDraft = (
   id: string,
   content: string,
   timestamp?: number,
+  userId?: string,
 ): void => {
-  const store = readDraftStore();
+  const store = readDraftStore(userId);
   const idx = store.drafts.findIndex((d) => d.id === id);
   const existing = idx >= 0 ? store.drafts[idx] : undefined;
   const attachments = normalizeDraftAttachments(existing?.attachments);
@@ -665,9 +684,10 @@ export const upsertDraftAttachments = (
   id: string,
   attachments: ConversationDraftAttachment[],
   timestamp?: number,
+  userId?: string,
 ): void => {
   const normalizedAttachments = normalizeDraftAttachments(attachments);
-  const store = readDraftStore();
+  const store = readDraftStore(userId);
   const idx = store.drafts.findIndex((d) => d.id === id);
   const existing = idx >= 0 ? store.drafts[idx] : undefined;
   const entry: ConversationDraft = {
@@ -687,8 +707,8 @@ export const upsertDraftAttachments = (
   writeDraftStore(store);
 };
 
-export const removeDraftAttachments = (id: string): void => {
-  const store = readDraftStore();
+export const removeDraftAttachments = (id: string, userId?: string): void => {
+  const store = readDraftStore(userId);
   const idx = store.drafts.findIndex((d) => d.id === id);
   if (idx < 0) return;
 
@@ -706,8 +726,8 @@ export const removeDraftAttachments = (id: string): void => {
   writeDraftStore(store);
 };
 
-export const removeDraft = (id: string): void => {
-  const store = readDraftStore();
+export const removeDraft = (id: string, userId?: string): void => {
+  const store = readDraftStore(userId);
   const nextDrafts = store.drafts.filter((d) => d.id !== id);
   writeDraftStore({ ...store, drafts: nextDrafts });
 };
@@ -716,7 +736,13 @@ export const clearAllDrafts = (): void => {
   if (!isBrowser()) return;
   draftStoreMemory = { raw: null, store: { drafts: [] } };
   try {
+    window.localStorage.removeItem(LEGACY_DRAFT_KEY);
     window.localStorage.removeItem(CONVERSATION_DRAFTS_STORAGE_KEY);
+    for (let i = window.localStorage.length - 1; i >= 0; i--) {
+      const key = window.localStorage.key(i);
+      if (key?.startsWith(CONVERSATION_DRAFTS_STORAGE_KEY + ":"))
+        window.localStorage.removeItem(key);
+    }
   } catch {
     // ignore
   }
@@ -726,11 +752,11 @@ export const clearAllDrafts = (): void => {
  * Removes drafts older than 7 days
  * Called on app initialization to prevent localStorage bloat
  */
-export const cleanupExpiredDrafts = (): void => {
+export const cleanupExpiredDrafts = (userId?: string): void => {
   if (!isBrowser()) return;
 
   try {
-    const store = readDraftStore();
+    const store = readDraftStore(userId);
     const now = Date.now();
     const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
 

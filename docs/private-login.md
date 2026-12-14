@@ -1,7 +1,7 @@
 # Private owner login
 
 Personal mode is private by default. There is no signup or visitor session.
-The owner signs in at `/inventashif-login`; `/login` is an always-denying decoy.
+The owner signs in at `/inventashif-login`; `/login` is a restricted-access notice that never accepts credentials.
 A hidden path is not an authentication mechanism.
 
 ## Security boundary

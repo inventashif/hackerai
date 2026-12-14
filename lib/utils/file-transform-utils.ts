@@ -1,4 +1,5 @@
 import "server-only";
+import { documentFormat } from "./document-format";
 
 import { api } from "@/convex/_generated/api";
 import { getConvexClient } from "@/lib/db/convex-client";
@@ -900,6 +901,7 @@ const applyModeSpecificTransforms = async (
   uploadBasePath?: string,
   maxFileTokens?: number,
   allowLocalDesktopFiles?: boolean,
+  documentIds: Id<"files">[] = [],
 ) => {
   const fileIds = extractAllFileIdsFromMessages(messages);
 
@@ -912,6 +914,14 @@ const applyModeSpecificTransforms = async (
           ? "inline-image"
           : "attachment",
     });
+    if (documentIds.length) {
+      await addDocumentContentToMessages(
+        messages,
+        documentIds,
+        userId,
+        maxFileTokens,
+      );
+    }
     removeNonProviderVisibleAgentFileParts(messages);
   } else {
     const nonMediaFileIds = filterNonMediaFileIds(messages, fileIds);
@@ -959,6 +969,7 @@ export const processMessageFiles = async (
   subscription?: SubscriptionTier,
   allowLocalDesktopFiles: boolean = false,
   telemetryContext?: PersistedImageReloadTelemetryContext,
+  preferDocumentText = false,
 ): Promise<{
   messages: UIMessage[];
   hasMediaFiles: boolean;
@@ -982,6 +993,34 @@ export const processMessageFiles = async (
   }
   replaceUntrustedImageUrlParts(updatedMessages);
 
+  const maxFileTokens = subscription
+    ? getMaxFileTokens(subscription)
+    : undefined;
+  const documentIds = new Set<Id<"files">>();
+  if (preferDocumentText) {
+    for (const message of updatedMessages) {
+      for (const part of message.parts ?? []) {
+        if (
+          isFilePart(part) &&
+          part.fileId &&
+          part.storage !== "local-desktop" &&
+          documentFormat(part.name ?? part.filename, part.mediaType)
+        )
+          documentIds.add(part.fileId as Id<"files">);
+      }
+    }
+    // Ask can skip downloading PDF bytes entirely. Agent still needs to stage
+    // the original file before the text replaces the provider-facing part.
+    if (mode === "ask" && documentIds.size) {
+      await addDocumentContentToMessages(
+        updatedMessages,
+        [...documentIds],
+        userId,
+        maxFileTokens,
+      );
+    }
+  }
+
   const { hasMedia, files } = collectFilesToProcess(updatedMessages, mode);
 
   if (files.size > 0) {
@@ -995,10 +1034,6 @@ export const processMessageFiles = async (
     );
   }
 
-  const maxFileTokens = subscription
-    ? getMaxFileTokens(subscription)
-    : undefined;
-
   await applyModeSpecificTransforms(
     updatedMessages,
     mode,
@@ -1007,6 +1042,7 @@ export const processMessageFiles = async (
     uploadBasePath,
     maxFileTokens,
     allowLocalDesktopFiles,
+    [...documentIds],
   );
 
   return {

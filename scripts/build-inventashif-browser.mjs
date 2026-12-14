@@ -76,6 +76,8 @@ await add(
   "pdf.mjs",
   join(root, "node_modules/pdfjs-serverless/dist/index.mjs"),
 );
+await add("jszip.min.js", join(root, "node_modules/jszip/dist/jszip.min.js"));
+await add("jszip.LICENSE", join(root, "node_modules/jszip/LICENSE.markdown"));
 await add("pdf.LICENSE", join(root, "node_modules/pdfjs-serverless/LICENSE"));
 const data = await zip.generateAsync({
   type: "nodebuffer",

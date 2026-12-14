@@ -15,7 +15,7 @@ export const HackerAISVG: FC<HackerAISVGProps> = ({ scale = 1 }) => (
     height={Math.round(194 * scale)}
     className="shrink-0"
   >
-    <g fill="#a8f568">
+    <g fill="var(--brand, #a8f568)">
       <path d="M127 314 547 68v118L235 371v464l391 296v107L127 870Z" />
       <path d="M1127 314 707 68v118l312 185v464l-393 296v107l501-368Z" />
       <path d="m309 422 141-82v100l-57 34v324l233 175v105L309 837Z" />
