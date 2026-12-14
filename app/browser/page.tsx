@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { AppearanceMenu } from "../components/AppearanceMenu";
 import { ArrowLeft, PanelsTopLeft, Download, RefreshCw } from "lucide-react";
+import browserManifest from "@/packages/inventashif-browser/manifest.json";
 
 type Device = {
   id: string;
@@ -149,7 +150,8 @@ export default function BrowserConnections() {
               download
               className="inline-flex items-center gap-2 rounded-full bg-action px-5 py-3 text-sm font-semibold text-on-action hover:opacity-90"
             >
-              <Download size={16} aria-hidden /> Download for Chrome · 3.2.0
+              <Download size={16} aria-hidden /> Download for Chrome ·{" "}
+              {browserManifest.version}
             </a>
             <div className="rounded-2xl border bg-muted/60 p-4 text-sm">
               <strong className="text-xs tracking-wide">

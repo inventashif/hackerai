@@ -13,6 +13,16 @@ Count exposure only after the paired panel has connected to an actual chat. Prim
 3. Compare answers, model choice and cancellation from both surfaces. Interrupt the link while sending and ensure it never replays a message. Check that a browser turn cannot allocate a computer, including for free accounts and provider fallback.
 4. Inspect the packaged manifest, load it on clean Chrome, check narrow and regular panel widths, keyboard controls, reduced motion, OCR, and DevTools. The private unpacked extension ID is distinct from a future store ID. For store publication update the manifest public key and pinned ID together.
 
+## Chrome 3.3.0
+
+Expands the panel from excerpt sharing to authorized browser work. Primary measure: a user completes one browser task (read or action) after connecting. Guardrails are unchanged: no unrequested sharing, no cross-account delivery, no sandbox start, and no action without the selected permission mode. Roll back with the existing switch if a debugger session survives a disconnect or an action runs against a tab the user did not choose.
+
+- One-click **Full access** per chat: granted without a second dialog, shown with the separate-profile warning, ended by revoke, disconnect, chat change or 30-day expiry.
+- **Approve for me** remembers an approved action per chat when **Always allow** is ticked; **Ask for approval** always asks.
+- Browser tools over Chrome DevTools Protocol (`debugger` is an optional permission requested on first use): console, network with per-request detail, DOM, page source, JS sources, storage with JWT decoding, cookies and screenshots, all captured locally in bounded buffers.
+- Page actions: click, type, scroll and in-tab navigate, through the same permission model.
+- The web chat's agent can request these operations (`browser_agent`); they run automatically only under Full access and otherwise wait for the panel's approval of that exact action.
+
 ## Chrome 3.2.0
 
 The same owner, review date and internal cohort apply. A fresh connection check and reviewed links should let users verify the pairing without a model call. In the internal smoke test, count successful checks after pairing and verify that no chat request is made for a check, canceled link or opened link. Roll back if a link opens without confirmation, a stale connection reports success or a local command sends content. Use the existing rollout switch. No new analytics or flag.
