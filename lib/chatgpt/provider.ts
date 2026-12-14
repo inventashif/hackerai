@@ -5,9 +5,6 @@
  */
 import { createOpenAI } from "@ai-sdk/openai";
 import { isPersonalMode } from "@/lib/auth/personal-mode";
-import { signChatGPTCommand } from "@/lib/auth/personal-jwt";
-import { getChatGPTAccounts } from "@/lib/chatgpt/runtime";
-import { handleCommand } from "@/lib/chatgpt/handle";
 import { getChatGPTModelSelection } from "@/types/chat";
 
 export type ChatGPTProviderConfig = {
@@ -82,6 +79,9 @@ export function createChatGPTProvider(config: ChatGPTProviderConfig) {
           if (!isPersonalMode() || process.env.VERCEL) {
             throw new Error("The private ChatGPT service is not configured.");
           }
+          const [{ getChatGPTAccounts }, { handleCommand }] = await Promise.all(
+            [import("@/lib/chatgpt/runtime"), import("@/lib/chatgpt/handle")],
+          );
           return handleCommand(
             getChatGPTAccounts(),
             config.owner,
@@ -94,6 +94,7 @@ export function createChatGPTProvider(config: ChatGPTProviderConfig) {
             init?.signal ?? new AbortController().signal,
           );
         }
+        const { signChatGPTCommand } = await import("@/lib/auth/personal-jwt");
         const proof = await signChatGPTCommand(config.owner, relayBody);
         return fetch(getServiceUrl(), {
           method: "POST",
