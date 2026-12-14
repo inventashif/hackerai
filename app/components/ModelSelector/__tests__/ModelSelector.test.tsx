@@ -2,7 +2,7 @@ import "@testing-library/jest-dom";
 import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, jest, beforeEach } from "@jest/globals";
-import type { SubscriptionTier } from "@/types/chat";
+import { toChatGPTModelKey, type SubscriptionTier } from "@/types/chat";
 
 let mockSubscription: SubscriptionTier;
 let mockMaxEntitlement: unknown;
@@ -431,7 +431,7 @@ describe("ModelSelector", () => {
   });
 });
 
-it("opens the selected account model for text only and keeps the main selection", async () => {
+it("selects a connected ChatGPT model for Agent mode", async () => {
   const previous = process.env;
   const fetchBefore = global.fetch;
   process.env = {
@@ -439,61 +439,44 @@ it("opens the selected account model for text only and keeps the main selection"
     NEXT_PUBLIC_CHATGPT_VM: "true",
     NEXT_PUBLIC_PERSONAL_MODE: "true",
   };
-  const sent: unknown[] = [];
-  global.fetch = (async (url, init) => {
-    const body = url === "/api/chatgpt" ? JSON.parse(String(init?.body)) : {};
-    if (body.action === "chat") sent.push(body);
+  const accountId = "00000000-0000-4000-8000-000000000001";
+  global.fetch = (async (_url, _init) => {
     return {
       ok: true,
       status: 200,
       headers: new Headers({ "content-type": "application/json" }),
-      json: async () =>
-        url !== "/api/chatgpt"
-          ? {}
-          : {
-              waiting: false,
-              accounts: [
-                {
-                  id: "owner",
-                  label: "Personal",
-                  active: true,
-                  connected: true,
-                  permitted: true,
-                },
-              ],
-              models: [
-                { slug: "one", name: "First" },
-                { slug: "two", name: "Second" },
-              ],
-              text: "Reply from model",
-            },
+      json: async () => ({
+        waiting: false,
+        accounts: [
+          {
+            id: accountId,
+            label: "Personal",
+            active: true,
+            connected: true,
+            permitted: true,
+          },
+        ],
+        models: [
+          { slug: "one", name: "First" },
+          { slug: "two", name: "Second" },
+        ],
+      }),
     } as Response;
   }) as typeof fetch;
   try {
     mockSubscription = "ultra";
     mockIsMobile = false;
     const change = jest.fn();
-    render(<ModelSelector value="auto" onChange={change} mode="ask" />);
+    render(<ModelSelector value="auto" onChange={change} mode="agent" />);
     fireEvent.click(screen.getByRole("button", { name: "Auto" }));
     fireEvent.change(screen.getByLabelText("Search models"), {
       target: { value: "OpenAI second" },
     });
-    fireEvent.click(await screen.findByRole("button", { name: "Second" }));
-    expect(screen.getByLabelText("ChatGPT model")).toHaveValue("two");
-    fireEvent.change(screen.getByLabelText("Message"), {
-      target: { value: "hi" },
-    });
-    fireEvent.click(screen.getByRole("button", { name: "Send" }));
-    expect(await screen.findByText("Reply from model")).toBeVisible();
-    expect(sent).toEqual([
-      {
-        action: "chat",
-        id: "owner",
-        model: "two",
-        input: [{ role: "user", content: "hi" }],
-      },
-    ]);
-    expect(change).not.toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole("button", { name: /Second/ }));
+    expect(change).toHaveBeenCalledWith(toChatGPTModelKey(accountId, "two"));
+    expect(
+      screen.queryByRole("dialog", { name: "ChatGPT" }),
+    ).not.toBeInTheDocument();
   } finally {
     global.fetch = fetchBefore;
     process.env = previous;
