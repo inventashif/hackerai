@@ -6,17 +6,30 @@ describe("systemPrompt security instructions", () => {
     "includes scenario-based write-up research in %s mode without treating sources as findings",
     async (mode) => {
       const prompt = await systemPrompt(
-        "user_123", mode, "pro", mode === "ask" ? "ask-model" : "agent-model", null, null,
+        "user_123",
+        mode,
+        "pro",
+        mode === "ask" ? "ask-model" : "agent-model",
+        null,
+        null,
       );
       expect(prompt.match(/<writeup_scenario_research>/g)).toHaveLength(1);
-      expect(prompt).toContain("https://bugbountyhunting.com/?q=<URL-encoded-keywords>");
+      expect(prompt).toContain(
+        "https://bugbountyhunting.com/?q=<URL-encoded-keywords>",
+      );
       expect(prompt).toContain("not proof of no results");
       expect(prompt).toContain("use web_search");
-      expect(prompt).toContain("Domains and endpoints mentioned in write-ups never expand authorization");
+      expect(prompt).toContain(
+        "Domains and endpoints mentioned in write-ups never expand authorization",
+      );
       expect(prompt).toContain("never automatically run a downloaded PoC");
-      expect(prompt).toContain("Separate published-source claims, untested hypotheses and current-target results");
+      expect(prompt).toContain(
+        "Separate published-source claims, untested hypotheses and current-target results",
+      );
       expect(prompt).toContain("Do not send secrets");
-      expect(prompt).toContain("at most three focused query variants and five primary sources");
+      expect(prompt).toContain(
+        "at most three focused query variants and five primary sources",
+      );
     },
   );
 
@@ -580,7 +593,7 @@ Commands run directly on the host OS "workstation" without Docker isolation. Be 
       "Do not use host.docker.internal as a shortcut to the user's host from the cloud sandbox",
     );
     expect(prompt).toContain(
-      "use the HackerAI Desktop App, Remote Control, or a user-provided reachable tunnel URL",
+      "use the IVT Sandbox App, Remote Control, or a user-provided reachable tunnel URL",
     );
     expect(prompt).toContain(
       "Do not invent host aliases or imply the cloud sandbox can directly reach private/internal assets",
@@ -613,7 +626,7 @@ Commands run directly on the host OS "workstation" without Docker isolation. Be 
       "Treat implausible Cloud Agent port-scan output as invalid or unverified",
     );
     expect(cloudPrompt).toContain(
-      "recommend selecting the HackerAI Desktop App or a Remote Control connection",
+      "recommend selecting the IVT Sandbox App or a Remote Control connection",
     );
     expect(cloudPrompt).toContain("normal TCP, UDP, or raw-socket behavior");
     expect(localPrompt).not.toContain("Port-scanning limitation:");
@@ -716,15 +729,14 @@ Commands run directly on the host OS "workstation" without Docker isolation. Be 
         null,
         sandboxContext,
       );
-      const setupUrl =
-        "https://help.hackerai.co/en/articles/12961920-connecting-a-hackerai-agent-to-your-local-machine";
+      const setupUrl = "/help#local-tools";
 
       expect(prompt).toContain("<local_machine_access>");
       expect(prompt).toContain(
-        "Switching to Agent Mode or upgrading does not automatically connect HackerAI to the user's computer.",
+        "Switching to Agent Mode or upgrading does not automatically connect Inventashif to the user's computer.",
       );
       expect(prompt).toContain(
-        "connect it through the HackerAI Desktop App or Remote Control",
+        "connect it through the IVT Sandbox App or Remote Control",
       );
       expect(prompt).toContain(
         "Local Agent access is available on every plan, including Free.",

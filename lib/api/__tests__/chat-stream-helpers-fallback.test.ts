@@ -192,7 +192,7 @@ describe("buildProviderOptions fallback chain", () => {
   });
 
   it.each(["ask", "agent"] as const)(
-    "falls back from HackerAI Pro Grok 4.6 to GLM 5.2 then Kimi K3 in %s mode",
+    "falls back from Inventashif Pro Grok 4.6 to GLM 5.2 then Kimi K3 in %s mode",
     (mode) => {
       const opts = buildProviderOptions(
         mode === "agent",
@@ -671,7 +671,7 @@ describe("getRetryFallbackModel", () => {
     },
   );
 
-  it("retries HackerAI Pro Grok with GLM 5.2", () => {
+  it("retries Inventashif Pro Grok with GLM 5.2", () => {
     expect(getRetryFallbackModel("model-grok-4.6-pro", "agent")).toBe(
       "model-glm-5.2",
     );
@@ -836,7 +836,7 @@ describe("resolveServedModelForCostAccounting", () => {
     ).toBe("model-kimi-k3");
   });
 
-  it("maps HackerAI Pro primary and fallback usage to their exact cost keys", () => {
+  it("maps Inventashif Pro primary and fallback usage to their exact cost keys", () => {
     expect(
       resolveServedModelForCostAccounting({
         modelName: "model-grok-4.5-pro",

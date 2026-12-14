@@ -206,14 +206,14 @@ const AccountTab = () => {
           <div>
             <div className="font-medium">
               {subscription === "ultra"
-                ? "HackerAI Ultra"
+                ? "Inventashif Ultra"
                 : subscription === "team"
-                  ? "HackerAI Team"
+                  ? "Inventashif Team"
                   : subscription === "pro-plus"
-                    ? "HackerAI Pro+"
+                    ? "Inventashif Pro+"
                     : subscription === "pro"
-                      ? "HackerAI Pro"
-                      : "Get HackerAI Pro"}
+                      ? "Inventashif Pro"
+                      : "Get Inventashif Pro"}
             </div>
           </div>
           {subscription !== "free" ? (

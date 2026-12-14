@@ -125,8 +125,14 @@ export default function RealLoginPage() {
   return (
     <main className="bg-background text-foreground flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex justify-center">
-          <HackerAISVG theme="dark" scale={0.15} />
+        <div className="mb-8 flex items-center justify-center gap-3">
+          <HackerAISVG theme="dark" scale={0.24} />
+          <span
+            className="text-2xl font-semibold tracking-tight"
+            translate="no"
+          >
+            Inventashif
+          </span>
         </div>
 
         <Card>

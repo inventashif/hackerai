@@ -4,7 +4,7 @@
 @import "@workos-inc/widgets/styles.css";
 @source "../node_modules/streamdown/dist/index.js";
 
-/* Keep WorkOS widget dialogs above HackerAI's z-50 dialog portals. */
+/* Keep WorkOS widget dialogs above Inventashif's z-50 dialog portals. */
 .woswidgets-dialog-overlay {
   z-index: 60;
 }
@@ -77,7 +77,8 @@
   --destructive: #dc2626;
   --border: #e5e5e5;
   --input: #e5e5e5;
-  --ring: #999999;
+  --ring: #5d8a23;
+  --brand: #5d8a23;
   --chart-1: #ff4500;
   --chart-2: #51da4c;
   --chart-3: #0000ff;
@@ -90,18 +91,18 @@
   --sidebar-accent: #f8f8f8;
   --sidebar-accent-foreground: #000000;
   --sidebar-border: #e5e5e5;
-  --sidebar-ring: #999999;
+  --sidebar-ring: #5d8a23;
 
   /* Custom chat input */
   --fill-input-chat: #f5f5f5;
 
   /* Custom link colors */
-  --link-color: #7e9fbe;
+  --link-color: #3d7016;
 
   /* Premium/Upgrade colors */
-  --premium-bg: #f1f1fb;
-  --premium-text: #5d5bd0;
-  --premium-hover: #e4e4f6;
+  --premium-bg: #eff9e3;
+  --premium-text: #315d0d;
+  --premium-hover: #e3f4cb;
 
   /* Scrollbar colors */
   --scrollbar-track: var(--background);
@@ -127,7 +128,8 @@
   --destructive: #ef4444;
   --border: #333333;
   --input: #333333;
-  --ring: #666666;
+  --ring: #a8f568;
+  --brand: #a8f568;
   --chart-1: #ff4500;
   --chart-2: #51da4c;
   --chart-3: #0000ff;
@@ -140,18 +142,18 @@
   --sidebar-accent: #222222;
   --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #333333;
-  --sidebar-ring: #666666;
+  --sidebar-ring: #a8f568;
 
   /* Custom chat input */
   --fill-input-chat: #1a1a1a;
 
   /* Custom link colors */
-  --link-color: #7e9fbe;
+  --link-color: #b7f786;
 
   /* Premium/Upgrade colors */
-  --premium-bg: #373669;
-  --premium-text: #dcdbf6;
-  --premium-hover: #414071;
+  --premium-bg: #20311a;
+  --premium-text: #b7f786;
+  --premium-hover: #2a431e;
 
   /* Scrollbar colors */
   --scrollbar-track: var(--background);

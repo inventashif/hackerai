@@ -1571,7 +1571,7 @@ fn save_update_check_timestamp(app: &tauri::AppHandle) {
 fn get_allowed_hosts() -> Vec<String> {
     match std::env::var("HACKERAI_ALLOWED_HOSTS") {
         Ok(hosts) => hosts.split(',').map(|s| s.trim().to_string()).collect(),
-        Err(_) => vec!["hackerai.co".to_string(), "localhost".to_string()],
+        Err(_) => vec!["app.inventashif.tech".to_string(), "hackerai.co".to_string(), "localhost".to_string()],
     }
 }
 
@@ -1667,7 +1667,7 @@ fn handle_auth_deep_link(app: &tauri::AppHandle, url: &url::Url) {
                         .filter(|o| validate_origin(o))
                         .unwrap_or_else(|| {
                             log::warn!("Deep link has missing or invalid origin, using production");
-                            "https://hackerai.co".to_string()
+                            "https://app.inventashif.tech".to_string()
                         });
 
                     let encoded_token: String =
@@ -2195,7 +2195,7 @@ pub fn run() {
                 }
             });
 
-            log::info!("HackerAI Desktop initialized");
+            log::info!("IVT Sandbox initialized");
             Ok(())
         })
         .build(tauri::generate_context!())

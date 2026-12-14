@@ -255,7 +255,7 @@ function mockInvoicePaymentFailedAnalytics({
             recurring: { interval: "month", interval_count: 1 },
             product: {
               id: "prod_pro_plus",
-              name: "HackerAI Pro Plus",
+              name: "Inventashif Pro Plus",
               metadata: {},
             },
           },
@@ -427,7 +427,7 @@ describe("POST /api/subscription/webhook", () => {
     expect(mockPostHogEvent).not.toHaveBeenCalled();
   });
 
-  it("skips legacy PentestGPT invoices before resolving the old product as a HackerAI tier", async () => {
+  it("skips legacy PentestGPT invoices before resolving the old product as a Inventashif tier", async () => {
     mockConstructEvent.mockReturnValue({
       id: "evt_invoice_paid_legacy",
       type: "invoice.paid",
@@ -628,7 +628,7 @@ describe("POST /api/subscription/webhook", () => {
                 recurring: { interval: "month", interval_count: 1 },
                 product: {
                   id: "prod_pro",
-                  name: "HackerAI Pro",
+                  name: "Inventashif Pro",
                   metadata: {},
                 },
               },
@@ -745,7 +745,7 @@ describe("POST /api/subscription/webhook", () => {
               recurring: { interval: "month", interval_count: 1 },
               product: {
                 id: "prod_pro",
-                name: "HackerAI Pro",
+                name: "Inventashif Pro",
                 metadata: {},
               },
             },
@@ -843,7 +843,7 @@ describe("POST /api/subscription/webhook", () => {
               recurring: { interval: "month", interval_count: 1 },
               product: {
                 id: "prod_hackerai_pro",
-                name: "HackerAI Pro",
+                name: "Inventashif Pro",
                 metadata: {},
               },
             },
@@ -1041,7 +1041,7 @@ describe("POST /api/subscription/webhook", () => {
               recurring: { interval: "month", interval_count: 1 },
               product: {
                 id: "prod_pro_plus",
-                name: "HackerAI Pro Plus",
+                name: "Inventashif Pro Plus",
                 metadata: {},
               },
             },
@@ -1170,7 +1170,7 @@ describe("POST /api/subscription/webhook", () => {
     expect(mockResetRateLimitBucketAfterPayment).not.toHaveBeenCalled();
   });
 
-  it("deactivates referral paid eligibility for deleted HackerAI subscriptions resolved from product fallback", async () => {
+  it("deactivates referral paid eligibility for deleted Inventashif subscriptions resolved from product fallback", async () => {
     mockGetReferralRewardConfig.mockReturnValue({
       enabled: true,
       referrerRewardDollars: 10,
@@ -1212,7 +1212,7 @@ describe("POST /api/subscription/webhook", () => {
               recurring: { interval: "month", interval_count: 1 },
               product: {
                 id: "prod_hackerai_pro_plus",
-                name: "HackerAI Pro Plus",
+                name: "Inventashif Pro Plus",
                 metadata: {},
               },
             },
@@ -1435,7 +1435,7 @@ describe("POST /api/subscription/webhook", () => {
               recurring: { interval: "month", interval_count: 1 },
               product: {
                 id: "prod_pro_plus",
-                name: "HackerAI Pro Plus",
+                name: "Inventashif Pro Plus",
                 metadata: {},
               },
             },
@@ -1541,7 +1541,7 @@ describe("POST /api/subscription/webhook", () => {
               recurring: { interval: "month", interval_count: 1 },
               product: {
                 id: "prod_pro_plus",
-                name: "HackerAI Pro Plus",
+                name: "Inventashif Pro Plus",
                 metadata: {},
               },
             },
@@ -1965,7 +1965,7 @@ describe("POST /api/subscription/webhook", () => {
     );
   });
 
-  it("skips deleted legacy PentestGPT subscriptions that do not have a HackerAI price lookup key", async () => {
+  it("skips deleted legacy PentestGPT subscriptions that do not have a Inventashif price lookup key", async () => {
     mockConstructEvent.mockReturnValue({
       id: "evt_subscription_deleted_legacy",
       type: "customer.subscription.deleted",

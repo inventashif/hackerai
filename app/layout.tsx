@@ -38,11 +38,11 @@ const geistMono = localFont({
   weight: "100 900",
 });
 
-const APP_NAME = "HackerAI";
-const APP_DEFAULT_TITLE = "HackerAI - AI-Powered Penetration Testing Assistant";
-const APP_TITLE_TEMPLATE = "%s | HackerAI";
+const APP_NAME = "Inventashif";
+const APP_DEFAULT_TITLE = "Inventashif | AI Security Workspace";
+const APP_TITLE_TEMPLATE = "%s | Inventashif";
 const APP_DESCRIPTION =
-  "HackerAI is an AI pentesting assistant that helps you scan targets, exploit vulnerabilities, and write reports faster.";
+  "Inventashif is an AI security workspace for research, testing, and practical agent workflows.";
 
 export const metadata: Metadata = {
   applicationName: APP_NAME,
@@ -53,9 +53,9 @@ export const metadata: Metadata = {
   description: APP_DESCRIPTION,
   manifest: "/manifest.json",
   keywords: [
-    "hackerai",
-    "pentestgpt",
-    "hacker ai",
+    "inventashif",
+    "ivt sandbox",
+    "inventashif ai",
     "pentest ai",
     "penetration testing tool",
     "penetration testing ai",
@@ -81,10 +81,10 @@ export const metadata: Metadata = {
     description: APP_DESCRIPTION,
     images: [
       {
-        url: "https://hackerai.co/icon-512x512.png",
+        url: "https://app.inventashif.tech/icon-512x512.png",
         width: 512,
         height: 512,
-        alt: "HackerAI",
+        alt: "Inventashif",
       },
     ],
   },
@@ -97,10 +97,10 @@ export const metadata: Metadata = {
     description: APP_DESCRIPTION,
     images: [
       {
-        url: "https://hackerai.co/icon-512x512.png",
+        url: "https://app.inventashif.tech/icon-512x512.png",
         width: 512,
         height: 512,
-        alt: "HackerAI",
+        alt: "Inventashif",
       },
     ],
   },
@@ -108,9 +108,8 @@ export const metadata: Metadata = {
 
 async function getInitialAuth() {
   if (isPersonalMode()) {
-    const { withAuth: withPersonalAuth } = await import(
-      "@/lib/auth/personal-authkit"
-    );
+    const { withAuth: withPersonalAuth } =
+      await import("@/lib/auth/personal-authkit");
     return resolveClientInitialAuth(withPersonalAuth as typeof withAuth);
   }
 

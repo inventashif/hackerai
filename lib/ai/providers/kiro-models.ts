@@ -1,7 +1,7 @@
 /**
  * Kiro model catalog.
  *
- * Keys are HackerAI-internal provider ids (always `kiro-` prefixed so
+ * Keys are Inventashif-internal provider ids (always `kiro-` prefixed so
  * `coerceSelectedModel` and the tier router can recognize them). Each `id` is
  * the model name the Kiro Gateway expects on `POST /v1/chat/completions`.
  *
@@ -125,7 +125,8 @@ export function isKiroModelId(value: string): value is KiroModelId {
  */
 export function isKiroModelKey(value: string): boolean {
   return (
-    value.startsWith(KIRO_MODEL_PREFIX) && value.length > KIRO_MODEL_PREFIX.length
+    value.startsWith(KIRO_MODEL_PREFIX) &&
+    value.length > KIRO_MODEL_PREFIX.length
   );
 }
 

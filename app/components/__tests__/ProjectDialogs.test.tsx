@@ -81,7 +81,7 @@ describe("project management dialogs", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Open HackerAI Desktop to change or remove this folder.",
+        "Open IVT Sandbox to change or remove this folder.",
       ),
     ).toBeInTheDocument();
     expect(

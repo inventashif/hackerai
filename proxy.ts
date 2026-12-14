@@ -48,6 +48,7 @@ const UNAUTHENTICATED_PATHS = new Set([
   "/terms-of-service",
   "/trust",
   "/download",
+  "/help",
   "/manifest.json",
 ]);
 

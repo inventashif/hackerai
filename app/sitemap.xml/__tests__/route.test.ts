@@ -35,11 +35,16 @@ describe("GET /sitemap.xml", () => {
     expect(body).toContain(
       '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     );
-    expect(body).toContain("<loc>https://hackerai.co/</loc>");
-    expect(body).toContain("<loc>https://hackerai.co/download</loc>");
-    expect(body).toContain("<loc>https://hackerai.co/trust</loc>");
-    expect(body).toContain("<loc>https://hackerai.co/privacy-policy</loc>");
-    expect(body).toContain("<loc>https://hackerai.co/terms-of-service</loc>");
-    expect(body).not.toContain("http://hackerai.co");
+    expect(body).toContain("<loc>https://app.inventashif.tech/</loc>");
+    expect(body).toContain("<loc>https://app.inventashif.tech/download</loc>");
+    expect(body).toContain("<loc>https://app.inventashif.tech/trust</loc>");
+    expect(body).toContain(
+      "<loc>https://app.inventashif.tech/privacy-policy</loc>",
+    );
+    expect(body).toContain(
+      "<loc>https://app.inventashif.tech/terms-of-service</loc>",
+    );
+    expect(body).toContain("<loc>https://app.inventashif.tech/help</loc>");
+    expect(body).not.toContain("http://app.inventashif.tech");
   });
 });

@@ -92,8 +92,8 @@ const ManageNotesDialogContent = () => {
           Saved notes
         </DialogTitle>
         <div className="text-xs text-muted-foreground text-left mt-1">
-          Notes are saved across all your tasks and help HackerAI provide more
-          personalized assistance.
+          Notes are saved across all your tasks and help Inventashif provide
+          more personalized assistance.
         </div>
       </DialogHeader>
 
@@ -115,8 +115,8 @@ const ManageNotesDialogContent = () => {
                     No notes saved yet
                   </div>
                   <div className="text-sm text-muted-foreground/70">
-                    HackerAI will save notes as you work to remember important
-                    information.
+                    Inventashif will save notes as you work to remember
+                    important information.
                   </div>
                 </div>
               </div>

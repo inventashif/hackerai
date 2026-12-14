@@ -23,7 +23,7 @@ const Header: React.FC<HeaderProps> = ({ chatTitle, hideDownload = false }) => {
         <div className="flex items-center gap-2">
           <HackerAISVG theme="dark" scale={0.15} />
           <span className="text-foreground text-xl font-semibold">
-            HackerAI
+            Inventashif
           </span>
         </div>
         <div className="flex flex-1 gap-2 justify-between items-center">
@@ -69,7 +69,7 @@ const Header: React.FC<HeaderProps> = ({ chatTitle, hideDownload = false }) => {
         <div className="flex items-center gap-2">
           <HackerAISVG theme="dark" scale={0.12} />
           <span className="text-foreground text-lg font-semibold">
-            HackerAI
+            Inventashif
           </span>
         </div>
         {!loading && !user && (

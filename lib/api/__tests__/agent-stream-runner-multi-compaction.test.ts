@@ -225,7 +225,7 @@ describe("resolveAgentModelForImageToolResults", () => {
     ).toBe("model-grok-4.5");
   });
 
-  it("keeps the HackerAI Pro GLM fallback active after image tool results", () => {
+  it("keeps the Inventashif Pro GLM fallback active after image tool results", () => {
     expect(
       resolveAgentModelForImageToolResults("model-glm-5.2", "agent", true),
     ).toBe("model-glm-5.2");

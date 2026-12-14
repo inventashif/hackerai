@@ -1,7 +1,7 @@
 {
-  "short_name": "HackerAI",
-  "name": "HackerAI",
-  "description": "HackerAI - AI-Powered Penetration Testing Assistant",
+  "short_name": "Inventashif",
+  "name": "Inventashif",
+  "description": "Inventashif | AI Security Workspace",
   "icons": [
     {
       "src": "/icon-192x192.png",
@@ -15,6 +15,12 @@
     },
     {
       "src": "/icon-512x512.png",
+      "type": "image/png",
+      "sizes": "512x512",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "maskable"

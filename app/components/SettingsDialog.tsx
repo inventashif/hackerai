@@ -283,7 +283,7 @@ const SettingsDialog = ({
         onOpenChange={setShowNotesDialog}
       />
 
-      {/* Customize HackerAI Dialog */}
+      {/* Customize Inventashif Dialog */}
       <CustomizeHackerAIDialog
         open={showCustomizeDialog}
         onOpenChange={setShowCustomizeDialog}

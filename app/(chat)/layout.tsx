@@ -65,7 +65,8 @@ export default function ChatRouteLayout({
     return (
       <div className="grid h-dvh place-content-center gap-4 px-4 text-center">
         <p>
-          Couldn’t reconnect to HackerAI. Try reconnecting to reload this chat.
+          Couldn’t reconnect to Inventashif. Try reconnecting to reload this
+          chat.
         </p>
         <button className="underline" onClick={() => window.location.reload()}>
           Reconnect

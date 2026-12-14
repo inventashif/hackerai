@@ -167,24 +167,21 @@ export const createInteractTerminalSession = (context: ToolContext) => {
             sandboxManager: context.sandboxManager,
           });
           if (
-            getAgentApprovalSandboxIdentity(sandbox) !==
-            record.sandboxIdentity
+            getAgentApprovalSandboxIdentity(sandbox) !== record.sandboxIdentity
           ) {
             return null;
           }
           if (!isCentrifugoSandbox(sandbox)) return null;
           if (record.kind === "command") {
-            const { attachToCentrifugoCommandHandle } = await import(
-              "./utils/centrifugo-command-adapter"
-            );
+            const { attachToCentrifugoCommandHandle } =
+              await import("./utils/centrifugo-command-adapter");
             const handle = await attachToCentrifugoCommandHandle(sandbox, {
               commandId: record.handleUuid,
             });
             return await ptySessionManager.restore(ptyScopeId, record, handle);
           }
-          const { attachToCentrifugoPtyHandle } = await import(
-            "./utils/centrifugo-pty-adapter"
-          );
+          const { attachToCentrifugoPtyHandle } =
+            await import("./utils/centrifugo-pty-adapter");
           const handle = await attachToCentrifugoPtyHandle(sandbox, {
             sessionId: record.handleUuid,
             cols: record.cols,
@@ -336,7 +333,7 @@ export const createInteractTerminalSession = (context: ToolContext) => {
         attemptedAction: "send" | "kill",
       ): ActionResult =>
         errorResult(
-          `Session ${sid} changed while HackerAI was reviewing the action. ${attemptedAction === "send" ? "The input was not sent." : "The session was not killed."} Use action=view to refresh the terminal state, then retry the exact interaction.`,
+          `Session ${sid} changed while Inventashif was reviewing the action. ${attemptedAction === "send" ? "The input was not sent." : "The session was not killed."} Use action=view to refresh the terminal state, then retry the exact interaction.`,
         );
 
       const verifySessionSandboxIdentity = async (

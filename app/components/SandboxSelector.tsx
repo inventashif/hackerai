@@ -119,11 +119,22 @@ export function SandboxSelector({
         });
       }
     }
-  }, [connections, valueMatchesOption, value, onChange, isFreeUser, cloudDisabled]);
+  }, [
+    connections,
+    valueMatchesOption,
+    value,
+    onChange,
+    isFreeUser,
+    cloudDisabled,
+  ]);
 
   // Auto-select first local option for free/personal users who default to Cloud
   useEffect(() => {
-    if (!localOnly || (value !== "e2b" && value !== "desktop") || !connections?.length)
+    if (
+      !localOnly ||
+      (value !== "e2b" && value !== "desktop") ||
+      !connections?.length
+    )
       return;
     if (value === "desktop" && connections.some((c) => c.isDesktop)) return;
     if (value !== "e2b" && value !== "desktop") return;
@@ -171,6 +182,7 @@ export function SandboxSelector({
           variant="ghost"
           size={size === "md" ? "default" : "sm"}
           disabled={disabled}
+          aria-label={`IVT Sandbox: ${selectedOption?.label ?? "select environment"}`}
           className={buttonClassName}
         >
           <Icon className={iconClassName} />
@@ -183,43 +195,48 @@ export function SandboxSelector({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-[240px] p-1" align="start">
+        <div className="px-2 py-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+          IVT Sandbox
+        </div>
         <div className="space-y-0.5">
           {!localOnly && (
-          <button
-            key={cloudOption.id}
-            onClick={() => {
-              if (isFreeUser) {
-                toast.info("Cloud sandbox requires a Pro plan", {
-                  description:
-                    "Use a local sandbox or upgrade to Pro for cloud access.",
-                });
-                return;
-              }
-              onChange?.(cloudOption.id);
-              setOpen(false);
-            }}
-            className={`w-full flex items-center gap-2.5 p-2 rounded-md text-left transition-colors ${
-              isFreeUser
-                ? "opacity-60 cursor-not-allowed"
-                : value === cloudOption.id
-                  ? "bg-accent text-accent-foreground"
-                  : "hover:bg-muted"
-            }`}
-          >
-            <Cloud className="h-4 w-4 shrink-0" />
-            <div className="flex-1 min-w-0">
-              <div className="text-sm font-medium truncate">
-                {cloudOption.label}
+            <button
+              key={cloudOption.id}
+              onClick={() => {
+                if (isFreeUser) {
+                  toast.info("Cloud sandbox requires a Pro plan", {
+                    description:
+                      "Use a local sandbox or upgrade to Pro for cloud access.",
+                  });
+                  return;
+                }
+                onChange?.(cloudOption.id);
+                setOpen(false);
+              }}
+              className={`w-full flex items-center gap-2.5 p-2 rounded-md text-left transition-colors ${
+                isFreeUser
+                  ? "opacity-60 cursor-not-allowed"
+                  : value === cloudOption.id
+                    ? "bg-accent text-accent-foreground"
+                    : "hover:bg-muted"
+              }`}
+            >
+              <Cloud className="h-4 w-4 shrink-0" />
+              <div className="flex-1 min-w-0">
+                <div className="text-sm font-medium truncate">
+                  {cloudOption.label}
+                </div>
               </div>
-            </div>
-            {isFreeUser ? (
-              <span className="text-[10px] font-semibold bg-primary/10 text-primary px-1.5 py-0.5 rounded">
-                Pro
-              </span>
-            ) : (
-              value === cloudOption.id && <Check className="h-4 w-4 shrink-0" />
-            )}
-          </button>
+              {isFreeUser ? (
+                <span className="text-[10px] font-semibold bg-primary/10 text-primary px-1.5 py-0.5 rounded">
+                  Pro
+                </span>
+              ) : (
+                value === cloudOption.id && (
+                  <Check className="h-4 w-4 shrink-0" />
+                )
+              )}
+            </button>
           )}
 
           {desktopOptions.map((option) => {
@@ -277,7 +294,7 @@ export function SandboxSelector({
                 </div>
                 <h4 className="text-sm font-semibold mb-1">My Computer</h4>
                 <p className="text-xs text-muted-foreground mb-3">
-                  Download the desktop app to grant HackerAI access to your
+                  Download the desktop app to grant Inventashif access to your
                   computer.
                 </p>
                 <Button asChild size="sm" className="w-full">

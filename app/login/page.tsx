@@ -4,7 +4,14 @@ import { Suspense } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { HackerAISVG } from "@/components/icons/hackerai-svg";
 import { Loader2, AlertCircle, Mail, Lock } from "lucide-react";
 import { useState } from "react";
@@ -24,7 +31,9 @@ function DecoyLoginForm() {
     setLoading(true);
 
     // Simulate network delay
-    await new Promise((resolve) => setTimeout(resolve, 1500 + Math.random() * 1000));
+    await new Promise((resolve) =>
+      setTimeout(resolve, 1500 + Math.random() * 1000),
+    );
 
     const newAttempts = attempts + 1;
     setAttempts(newAttempts);
@@ -67,7 +76,7 @@ function DecoyLoginForm() {
           <Label htmlFor="password">Password</Label>
           <a
             href="#"
-            className="text-sm text-primary hover:underline"
+            className="text-sm text-[var(--brand)] hover:underline"
             onClick={(e: React.MouseEvent) => e.preventDefault()}
           >
             Forgot password?
@@ -108,8 +117,11 @@ function DecoyLoginForm() {
       </Button>
 
       <p className="text-center text-sm text-muted-foreground">
-        Don't have an account?{" "}
-        <a href="/signup" className="text-primary hover:underline underline-offset-2">
+        Don&apos;t have an account?{" "}
+        <a
+          href="/signup"
+          className="text-[var(--brand)] hover:underline underline-offset-2"
+        >
           Sign up
         </a>
       </p>
@@ -127,28 +139,52 @@ export default function DecoyLoginPage() {
   return (
     <main className="bg-background text-foreground flex min-h-dvh items-center justify-center px-5 py-10">
       <div className="w-full max-w-md">
-        <div className="mb-8 flex justify-center">
-          <HackerAISVG theme="dark" scale={0.15} />
+        <div className="mb-8 flex items-center justify-center gap-3">
+          <HackerAISVG theme="dark" scale={0.24} />
+          <span
+            className="text-2xl font-semibold tracking-tight"
+            translate="no"
+          >
+            Inventashif
+          </span>
         </div>
 
         <Card>
           <CardHeader className="text-center">
-            <CardTitle className="text-2xl font-semibold">Sign in to HackerAI</CardTitle>
+            <CardTitle className="text-2xl font-semibold">
+              Sign in to Inventashif
+            </CardTitle>
             <CardDescription>
               Enter your credentials to access your account
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <Suspense fallback={<div className="h-32 flex items-center justify-center"><Loader2 className="size-8 animate-spin text-muted-foreground" /></div>}>
+            <Suspense
+              fallback={
+                <div className="h-32 flex items-center justify-center">
+                  <Loader2 className="size-8 animate-spin text-muted-foreground" />
+                </div>
+              }
+            >
               <DecoyLoginForm />
             </Suspense>
           </CardContent>
           <CardFooter className="flex flex-col gap-4">
             <p className="text-xs text-center text-muted-foreground">
               By signing in, you agree to our{" "}
-              <a href="/terms-of-service" className="underline hover:text-foreground">Terms of Service</a>{" "}
+              <a
+                href="/terms-of-service"
+                className="underline hover:text-foreground"
+              >
+                Terms of Service
+              </a>{" "}
               and{" "}
-              <a href="/privacy-policy" className="underline hover:text-foreground">Privacy Policy</a>
+              <a
+                href="/privacy-policy"
+                className="underline hover:text-foreground"
+              >
+                Privacy Policy
+              </a>
             </p>
           </CardFooter>
         </Card>

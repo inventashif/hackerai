@@ -17,7 +17,7 @@ function AuthenticatedHeader() {
         <div className="flex items-center gap-2">
           <HackerAISVG theme="dark" scale={0.15} />
           <span className="text-foreground text-xl font-semibold max-sm:text-lg">
-            HackerAI
+            Inventashif
           </span>
         </div>
         <Button
@@ -46,12 +46,12 @@ function DownloadContent() {
       <div className="container mx-auto max-w-3xl space-y-8">
         <div className="text-center">
           <h1 className="mb-4 text-4xl font-bold text-card-foreground">
-            {isMobile ? "Install HackerAI" : "Download HackerAI"}
+            {isMobile ? "Install Inventashif" : "Download Inventashif"}
           </h1>
           <p className="text-lg text-muted-foreground">
             {isMobile
               ? "Add the app to your home screen"
-              : "Get the desktop app for the best experience"}
+              : "Get IVT Sandbox to run Agent tools on your computer"}
           </p>
         </div>
 
@@ -60,7 +60,7 @@ function DownloadContent() {
         {!isMobile && (
           <div className="rounded-md border bg-card p-6 shadow-lg">
             <h2 className="mb-4 text-xl font-semibold text-card-foreground">
-              Desktop Downloads
+              IVT Sandbox Downloads
             </h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <DownloadCard
@@ -100,6 +100,10 @@ function DownloadContent() {
                 icon={<LinuxIcon />}
               />
             </div>
+            <p className="mt-4 text-xs text-muted-foreground">
+              Current installers may still show the previous app name. IVT
+              Sandbox branding will appear in the next desktop release.
+            </p>
           </div>
         )}
       </div>

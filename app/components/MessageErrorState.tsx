@@ -360,11 +360,7 @@ export const MessageErrorState = ({
                 variant="default"
                 size="sm"
                 onClick={() =>
-                  window.open(
-                    "https://help.hackerai.co/",
-                    "_blank",
-                    "noopener,noreferrer",
-                  )
+                  window.open("/help", "_blank", "noopener,noreferrer")
                 }
               >
                 Contact Support

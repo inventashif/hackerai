@@ -1,7 +1,7 @@
 /**
  * CoArena model catalog.
  *
- * Keys are HackerAI-internal provider ids (always `coarena-` prefixed so
+ * Keys are Inventashif-internal provider ids (always `coarena-` prefixed so
  * `coerceSelectedModel` and the tier router can recognize them). Each `id`
  * is the model name CoArena expects on `POST /v1/chat/completions`.
  *

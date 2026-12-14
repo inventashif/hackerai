@@ -17,20 +17,20 @@ import {
 } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Security & Trust | HackerAI",
+  title: "Security & Trust | Inventashif",
   description:
-    "How HackerAI handles your data: AI providers, sandbox execution, storage, billing, account security, and subprocessors.",
+    "How Inventashif handles your data: AI providers, sandbox execution, storage, billing, account security, and subprocessors.",
   openGraph: {
-    title: "Security & Trust | HackerAI",
+    title: "Security & Trust | Inventashif",
     description:
-      "How HackerAI handles your data: AI providers, sandbox execution, storage, billing, account security, and subprocessors.",
+      "How Inventashif handles your data: AI providers, sandbox execution, storage, billing, account security, and subprocessors.",
     type: "website",
   },
   twitter: {
     card: "summary",
-    title: "Security & Trust | HackerAI",
+    title: "Security & Trust | Inventashif",
     description:
-      "How HackerAI handles your data: AI providers, sandbox execution, storage, billing, account security, and subprocessors.",
+      "How Inventashif handles your data: AI providers, sandbox execution, storage, billing, account security, and subprocessors.",
   },
 };
 
@@ -38,10 +38,7 @@ export const dynamic = "force-static";
 
 const LAST_UPDATED = "June 24, 2026";
 
-const HELP_CENTER_URL =
-  process.env.NEXT_PUBLIC_HELP_CENTER_URL || "https://help.hackerai.co/en/";
-
-const STATUS_PAGE_URL = "https://status.hackerai.co/";
+const HELP_CENTER_URL = process.env.NEXT_PUBLIC_HELP_CENTER_URL || "/help";
 
 interface Subprocessor {
   name: string;
@@ -180,9 +177,9 @@ export default function TrustPage() {
             Security &amp; Trust
           </h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-            HackerAI is an AI agent for penetration testing and security work.
-            This page describes the data we process, where agent code runs, and
-            the services we rely on to operate.
+            Inventashif is an AI agent for penetration testing and security
+            work. This page describes the data we process, where agent code
+            runs, and the services we rely on to operate.
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1 text-xs font-medium text-muted-foreground">
@@ -193,7 +190,7 @@ export default function TrustPage() {
 
         <div className="space-y-6">
           <Section icon={Database} title="Data we process">
-            <p>Depending on how you use HackerAI, the service processes:</p>
+            <p>Depending on how you use Inventashif, the service processes:</p>
             <CheckList
               items={[
                 "Prompts and task messages you send to the agent",
@@ -328,7 +325,7 @@ export default function TrustPage() {
           <div className="grid gap-6 md:grid-cols-2">
             <Section icon={Bug} title="Responsible disclosure">
               <p>
-                Found a security vulnerability in HackerAI? Report it through
+                Found a security vulnerability in Inventashif? Report it through
                 the <InlineLink href={HELP_CENTER_URL}>help center</InlineLink>.
                 We review all good-faith reports. We don&apos;t run a paid bug
                 bounty program at this time.
@@ -337,12 +334,9 @@ export default function TrustPage() {
 
             <Section icon={Activity} title="Incident communication">
               <p>
-                For availability updates and scheduled maintenance, check the{" "}
-                <InlineLink href={STATUS_PAGE_URL}>
-                  public status page
-                </InlineLink>
-                . If an incident affects your data, we notify affected users
-                through the service and the help center.
+                We don&apos;t currently publish a standalone status page. If an
+                incident affects your data, we notify affected users through the
+                service.
               </p>
             </Section>
           </div>
@@ -350,9 +344,9 @@ export default function TrustPage() {
           <div className="grid gap-6 md:grid-cols-2">
             <Section icon={Code} title="Source code">
               <p>
-                HackerAI is developed in the open. The full application source
-                code is public on{" "}
-                <InlineLink href="https://github.com/hackerai-tech/hackerai">
+                Inventashif is developed in the open. The full application
+                source code is public on{" "}
+                <InlineLink href="https://github.com/inventashif/hackerai">
                   GitHub
                 </InlineLink>
                 , including every change we ship. You can review how prompts,
@@ -363,9 +357,9 @@ export default function TrustPage() {
 
             <Section icon={BadgeCheck} title="Compliance">
               <p>
-                HackerAI doesn&apos;t currently hold SOC 2, ISO 27001, or other
-                third-party certifications. The service is offered in beta, as
-                described in our{" "}
+                Inventashif doesn&apos;t currently hold SOC 2, ISO 27001, or
+                other third-party certifications. The service is offered in
+                beta, as described in our{" "}
                 <InlineLink href="/privacy-policy">Privacy Policy</InlineLink>{" "}
                 and{" "}
                 <InlineLink href="/terms-of-service">
@@ -385,7 +379,7 @@ export default function TrustPage() {
               { href: "/privacy-policy", label: "Privacy Policy" },
               { href: "/terms-of-service", label: "Terms of Service" },
               { href: HELP_CENTER_URL, label: "Help center" },
-              { href: STATUS_PAGE_URL, label: "Status Page" },
+              { href: "/download", label: "IVT Sandbox" },
             ].map((link) => (
               <a
                 key={link.href}
@@ -403,7 +397,7 @@ export default function TrustPage() {
             ))}
           </div>
           <p className="mt-8 text-center text-xs text-muted-foreground">
-            Questions about security at HackerAI? Contact us through the{" "}
+            Questions about security at Inventashif? Contact us through the{" "}
             <InlineLink href={HELP_CENTER_URL}>help center</InlineLink>.
           </p>
         </footer>

@@ -494,10 +494,10 @@ export const modelCutoffDates: Partial<Record<ModelName, string>> &
 
 export const modelDisplayNames: Record<ModelName, string> &
   Record<string, string> = {
-  "ask-model": "Auto, an intelligent model router built by HackerAI",
-  "ask-model-free": "Auto, an intelligent model router built by HackerAI",
-  "agent-model": "Auto, an intelligent model router built by HackerAI",
-  "agent-model-free": "Auto, an intelligent model router built by HackerAI",
+  "ask-model": "Auto, an intelligent model router built by Inventashif",
+  "ask-model-free": "Auto, an intelligent model router built by Inventashif",
+  "agent-model": "Auto, an intelligent model router built by Inventashif",
+  "agent-model-free": "Auto, an intelligent model router built by Inventashif",
   "model-grok-4.6": "xAI Grok 4.6",
   "model-grok-4.5": "xAI Grok 4.5",
   "model-grok-4.5-pro": "xAI Grok 4.5",
@@ -508,8 +508,10 @@ export const modelDisplayNames: Record<ModelName, string> &
   "model-opus-4.6": "Moonshot Kimi K3",
   "model-glm-5.2": "Z.ai GLM 5.2",
   "model-kimi-k3": "Moonshot Kimi K3",
-  "fallback-agent-model": "Auto, an intelligent model router built by HackerAI",
-  "fallback-ask-model": "Auto, an intelligent model router built by HackerAI",
+  "fallback-agent-model":
+    "Auto, an intelligent model router built by Inventashif",
+  "fallback-ask-model":
+    "Auto, an intelligent model router built by Inventashif",
   "title-generator-model": "DeepSeek V4 Flash",
   "agent-auto-review-model": "DeepSeek V4 Flash 0731",
   "auxiliary-vision-model": "Auxiliary vision model",
@@ -650,7 +652,7 @@ export function supportsMultimodalToolResults(modelName?: string): boolean {
 }
 
 /**
- * Map a HackerAI tier id to the underlying provider key for a given mode.
+ * Map a Inventashif tier id to the underlying provider key for a given mode.
  * Returns `null` for `"auto"` (the caller routes to the auto-router model
  * key instead). Standard maps to DeepSeek V4 Flash 0731, Pro to DeepSeek V4
  * Pro 0813, and Max to Grok 4.6 in both modes; media-aware promotion happens
