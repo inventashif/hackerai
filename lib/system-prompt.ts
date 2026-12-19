@@ -9,6 +9,7 @@ import { generateUserBio } from "./system-prompt/bio";
 import { getNotesDisabledMessage } from "./system-prompt/notes";
 import { getMemoryGuidanceSection } from "./system-prompt/memory";
 import { WRITEUP_SCENARIO_RESEARCH_SECTION } from "./system-prompt/writeup-research";
+import { KNOWLEDGE_BASE_SECTION } from "./system-prompt/knowledge-base";
 import { areNotesEnabled } from "./notes/gate";
 import { getReasoningSection } from "./system-prompt/reasoning";
 import type { ReasoningTier } from "@/types/chat";
@@ -512,6 +513,7 @@ The current date is ${currentDateTime}.`;
     RESPONSE_STYLE_SECTION,
     MISTAKE_RECOVERY_SECTION,
     getFreshnessAndWebSearchSection(modelName),
+    KNOWLEDGE_BASE_SECTION,
     WRITEUP_SCENARIO_RESEARCH_SECTION,
   ];
 

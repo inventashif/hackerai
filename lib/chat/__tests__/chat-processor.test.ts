@@ -161,8 +161,8 @@ describe("selectModel", () => {
   });
 
   it.each([
-    ["ask", "hackerai-standard", "model-deepseek-v4-flash-0731"],
-    ["agent", "hackerai-standard", "model-deepseek-v4-flash-0731"],
+    ["ask", "hackerai-standard", "abliterator-deepseek-v4-1-flash-abliterated"],
+    ["agent", "hackerai-standard", "abliterator-deepseek-v4-1-flash-abliterated"],
     ["ask", "hackerai-pro", "model-deepseek-v4-pro-0813"],
     ["agent", "hackerai-pro", "model-deepseek-v4-pro-0813"],
   ] as const)(
@@ -181,16 +181,16 @@ describe("selectModel", () => {
       selectModel("ask", "pro", undefined, true, false, {
         auxiliaryVisionEnabled: true,
       }),
-    ).toBe("model-deepseek-v4-flash-0731");
+    ).toBe("abliterator-deepseek-v4-1-flash-abliterated");
   });
 
   it.each(["pro", "pro-plus", "ultra", "team"] as const)(
-    "routes paid %s Auto/Standard text to DeepSeek V4 Flash 0731 in both modes",
+    "routes paid %s Auto/Standard text to DeepSeek V4.1 Flash Abliterated in both modes",
     (subscription) => {
       for (const mode of ["ask", "agent"] as const) {
         for (const selectedModel of ["auto", "hackerai-standard"] as const) {
           expect(selectModel(mode, subscription, selectedModel)).toBe(
-            "model-deepseek-v4-flash-0731",
+            "abliterator-deepseek-v4-1-flash-abliterated",
           );
         }
       }
@@ -200,10 +200,10 @@ describe("selectModel", () => {
   // Default model selection by mode
   describe("default models (no override)", () => {
     it.each(["pro", "pro-plus", "ultra", "team"] as const)(
-      "should return DeepSeek V4 Flash 0731 for paid agent text on %s",
+      "should return DeepSeek V4.1 Flash Abliterated for paid agent text on %s",
       (subscription) => {
         expect(selectModel("agent", subscription)).toBe(
-          "model-deepseek-v4-flash-0731",
+          "abliterator-deepseek-v4-1-flash-abliterated",
         );
       },
     );
@@ -220,8 +220,8 @@ describe("selectModel", () => {
       );
     });
 
-    it("should return DeepSeek V4 Flash 0731 for paid ask with no image/PDF", () => {
-      expect(selectModel("ask", "pro")).toBe("model-deepseek-v4-flash-0731");
+    it("should return DeepSeek V4.1 Flash Abliterated for paid ask with no image/PDF", () => {
+      expect(selectModel("ask", "pro")).toBe("abliterator-deepseek-v4-1-flash-abliterated");
     });
 
     it("should return Grok 4.5 medium for paid Ask Auto with an image", () => {
@@ -246,12 +246,12 @@ describe("selectModel", () => {
       expect(selectModel("ask", "free")).toBe("ask-model-free");
     });
 
-    it("should return DeepSeek V4 Flash 0731 for ultra subscription with no image/PDF", () => {
-      expect(selectModel("ask", "ultra")).toBe("model-deepseek-v4-flash-0731");
+    it("should return DeepSeek V4.1 Flash Abliterated for ultra subscription with no image/PDF", () => {
+      expect(selectModel("ask", "ultra")).toBe("abliterator-deepseek-v4-1-flash-abliterated");
     });
 
-    it("should return DeepSeek V4 Flash 0731 for team subscription with no image/PDF", () => {
-      expect(selectModel("ask", "team")).toBe("model-deepseek-v4-flash-0731");
+    it("should return DeepSeek V4.1 Flash Abliterated for team subscription with no image/PDF", () => {
+      expect(selectModel("ask", "team")).toBe("abliterator-deepseek-v4-1-flash-abliterated");
     });
   });
 
@@ -281,9 +281,9 @@ describe("selectModel", () => {
       );
     });
 
-    it("should map Inventashif Standard to DeepSeek V4 Flash 0731 when no image/PDF", () => {
+    it("should map Inventashif Standard to DeepSeek V4.1 Flash Abliterated when no image/PDF", () => {
       expect(selectModel("ask", "pro", "hackerai-standard")).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
     });
 
@@ -334,9 +334,9 @@ describe("selectModel", () => {
 
   // Agent mode — Auto/Standard use DeepSeek for text/PDF and media-capable routes for images.
   describe("tier override in agent mode", () => {
-    it("should map Inventashif Standard to DeepSeek V4 Flash 0731 for text-only agent mode", () => {
+    it("should map Inventashif Standard to DeepSeek V4.1 Flash Abliterated for text-only agent mode", () => {
       expect(selectModel("agent", "pro", "hackerai-standard")).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
     });
 
@@ -396,10 +396,10 @@ describe("selectModel", () => {
       ).toBe("model-grok-4.6");
     });
 
-    it("should default to DeepSeek V4 Flash 0731 when no model is selected", () => {
-      expect(selectModel("agent", "pro")).toBe("model-deepseek-v4-flash-0731");
+    it("should default to DeepSeek V4.1 Flash Abliterated when no model is selected", () => {
+      expect(selectModel("agent", "pro")).toBe("abliterator-deepseek-v4-1-flash-abliterated");
       expect(selectModel("agent", "pro", "auto")).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
     });
   });
@@ -425,9 +425,9 @@ describe("selectModel", () => {
 
   // "auto" override
   describe("auto override", () => {
-    it("should route paid agent Auto text to DeepSeek V4 Flash 0731", () => {
+    it("should route paid agent Auto text to DeepSeek V4.1 Flash Abliterated", () => {
       expect(selectModel("agent", "pro", "auto")).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
     });
 
@@ -442,7 +442,7 @@ describe("selectModel", () => {
 
     it("should treat 'auto' as no override in paid ask mode (text-only → DeepSeek Flash)", () => {
       expect(selectModel("ask", "pro", "auto")).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
     });
 
@@ -463,10 +463,10 @@ describe("selectModel", () => {
   describe("undefined override", () => {
     it("should use default when override is undefined", () => {
       expect(selectModel("agent", "pro", undefined)).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
       expect(selectModel("ask", "pro", undefined)).toBe(
-        "model-deepseek-v4-flash-0731",
+        "abliterator-deepseek-v4-1-flash-abliterated",
       );
       expect(selectModel("ask", "pro", undefined, true, false)).toBe(
         "model-grok-4.5",

@@ -93,6 +93,11 @@ const nextConfig: NextConfig = {
   // Stable since Next 15 (was experimental.serverComponentsExternalPackages).
   // Keeping it nested under `experimental` is a type error in Next 16.
   serverExternalPackages: ["better-sqlite3"],
+  // Bundled hunt knowledge base is read from disk at runtime by the
+  // search_knowledge / load_knowledge tools; trace it into server bundles.
+  outputFileTracingIncludes: {
+    "/api/**": ["./knowledge/**/*.md"],
+  },
   experimental: {
     optimizePackageImports: ["lucide-react", "date-fns"],
   },

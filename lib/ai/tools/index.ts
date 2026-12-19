@@ -9,6 +9,7 @@ import { createInteractTerminalSession } from "./interact-terminal-session";
 import { createGetTerminalFiles } from "./get-terminal-files";
 import { createFile } from "./file";
 import { createWebSearch } from "./web-search";
+import { createLoadKnowledge, createSearchKnowledge } from "./knowledge";
 import { createOpenUrlTool } from "./open-url";
 import { createTodoWrite } from "./todo-write";
 import {
@@ -210,6 +211,9 @@ export const createTools = (
       // web_search is always available: Perplexity when keyed, Tavily free
       // tier otherwise (see provider chain in tools/web-search.ts).
       web_search: createWebSearch(context),
+      // Bundled hunt knowledge base: local markdown, always available.
+      search_knowledge: createSearchKnowledge(),
+      load_knowledge: createLoadKnowledge(),
       ...createBrowserTools(context),
       ...(process.env.JINA_API_KEY && {
         open_url: createOpenUrlTool(context),
@@ -238,6 +242,10 @@ export const createTools = (
           }),
           // Always available; provider chain handles the keyless case.
           web_search: createWebSearch(context),
+          // Knowledge lookup matters most in Ask mode, where there is no
+          // sandbox to re-derive technique knowledge from.
+          search_knowledge: createSearchKnowledge(),
+          load_knowledge: createLoadKnowledge(),
           ...(process.env.JINA_API_KEY && {
             open_url: createOpenUrlTool(context),
           }),

@@ -52,11 +52,13 @@ export const getMaxStepsForUser = (mode: ChatMode): number => {
  * @param mode - Chat mode (ask or agent)
  * @param hasImageAttachment - Whether any message has an image attachment.
  * @param hasPdfAttachment - Whether any message has a PDF attachment.
- *   Paid Auto/Standard routes use DeepSeek V4 Flash 0731 for text/PDF prompts,
- *   Pro uses DeepSeek V4 Pro 0813, and Max uses Grok 4.6. In the control route,
- *   images promote Auto and Standard to Grok 4.5 with medium reasoning while
- *   Pro uses high reasoning. The auxiliary route describes images as text and
- *   keeps DeepSeek active. PDFs stay on DeepSeek and are parsed by OpenRouter.
+ *   Paid Auto/Standard routes use DeepSeek V4.1 Flash Abliterated (via
+ *   Abliterator) for text prompts, Pro uses DeepSeek V4 Pro 0813, and Max
+ *   uses Grok 4.6. In the control route, images promote Auto and Standard
+ *   to Grok 4.5 with medium reasoning while Pro uses high reasoning. The
+ *   auxiliary route describes images as text and keeps the default model
+ *   active. PDFs stay on DeepSeek V4 Flash 0731 and are parsed by
+ *   OpenRouter.
  * @returns Model name to use
  */
 export function selectModel(
@@ -64,7 +66,7 @@ export function selectModel(
   subscription: SubscriptionTier,
   selectedModel?: SelectedModel,
   hasImageAttachment?: boolean,
-  _hasPdfAttachment?: boolean,
+  hasPdfAttachment?: boolean,
   options: {
     extraUsageAvailable?: boolean;
     auxiliaryVisionEnabled?: boolean;
@@ -76,9 +78,15 @@ export function selectModel(
     subscription,
     options,
   );
-  // In control, DeepSeek image prompts promote to a media-capable route. The
-  // auxiliary treatment replaces images with descriptions before inference.
-  // PDFs remain on DeepSeek via OpenRouter's file parser in both routes.
+  // Default paid model: DeepSeek V4.1 Flash Abliterated via Abliterator
+  // (owner's choice, 2026-12-19). PDFs remain on DeepSeek V4 Flash 0731
+  // via OpenRouter's file parser, which the Abliterator route does not
+  // provide. In control, image prompts promote to a media-capable route;
+  // the auxiliary treatment replaces images with descriptions before
+  // inference.
+  const defaultPaidModel: ModelName = hasPdfAttachment
+    ? "model-deepseek-v4-flash-0731"
+    : ("abliterator-deepseek-v4-1-flash-abliterated" as ModelName);
   const isFreeAsk = !isAgent && subscription === "free";
   const hasAskImage =
     !isAgent && !!hasImageAttachment && !options.auxiliaryVisionEnabled;
@@ -86,14 +94,14 @@ export function selectModel(
     !!hasImageAttachment && !options.auxiliaryVisionEnabled;
   const paidAskMediaModel: ModelName = hasAskImage
     ? "model-grok-4.5"
-    : "model-deepseek-v4-flash-0731";
+    : defaultPaidModel;
 
   const autoModel: ModelName = isAgent
     ? subscription === "free"
       ? "agent-model-free"
       : hasProviderImage
         ? "model-grok-4.5"
-        : "model-deepseek-v4-flash-0731"
+        : defaultPaidModel
     : isFreeAsk
       ? "ask-model-free"
       : paidAskMediaModel;
@@ -144,7 +152,7 @@ export function selectModel(
   // any UI that reads `getModelDisplayName` shows the picked model rather than
   // the auto-router label.
   if (allowedSelectedModel === "hackerai-standard") {
-    return hasProviderImage ? "model-grok-4.5" : "model-deepseek-v4-flash-0731";
+    return hasProviderImage ? "model-grok-4.5" : defaultPaidModel;
   }
 
   if (allowedSelectedModel === "hackerai-pro") {

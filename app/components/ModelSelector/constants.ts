@@ -16,7 +16,7 @@ export const ASK_MODEL_OPTIONS: ModelOption[] = [
     id: "hackerai-standard",
     label: "Inventashif Standard",
     description: "Reliable performance for everyday tasks",
-    poweredBy: "DeepSeek V4 Flash 0731",
+    poweredBy: "DeepSeek V4.1 Flash Abliterated",
   },
   {
     id: "hackerai-pro",
@@ -37,7 +37,7 @@ export const AGENT_MODEL_OPTIONS: ModelOption[] = [
     id: "hackerai-standard",
     label: "Inventashif Standard",
     description: "Reliable agent for everyday automation",
-    poweredBy: "DeepSeek V4 Flash 0731",
+    poweredBy: "DeepSeek V4.1 Flash Abliterated",
     thinking: true,
   },
   {

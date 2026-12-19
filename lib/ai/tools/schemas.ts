@@ -719,6 +719,69 @@ Use before creating a new note to check if a similar observation already exists
 
 export type ListNotesToolInput = z.infer<typeof listNotesToolInputSchema>;
 
+export const searchKnowledgeToolInputSchema = z.object({
+  query: z
+    .string()
+    .min(3)
+    .describe(
+      'Technique, technology, or scenario keywords, e.g. "supabase row level security", "jwt jku header", "nextjs server actions", "oauth account linking".',
+    ),
+  collection: z
+    .enum(["gap-skills", "portswigger", "hacktricks", "writeups", "methodology"])
+    .optional()
+    .describe(
+      "Restrict to one collection. Omit to search all: gap-skills (BaaS/cloud/framework/LLM checklists), portswigger (structured vuln test cases), hacktricks (web/Android techniques), writeups (7,103 real-world scenario index), methodology (hunt playbooks).",
+    ),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(12)
+    .optional()
+    .describe("Maximum topics to return (default 6)."),
+});
+
+export const searchKnowledgeTool = tool({
+  description: `Search the bundled hunt knowledge base (300+ markdown topics shipped with the app) for techniques, checklists, bypasses, and real-world scenarios.
+
+<instructions>
+- Search BEFORE hypothesizing a technique from memory when the target stack, feature, or anomaly matches a known pattern (e.g. Supabase/Firebase/Auth0, Next.js/NestJS/Spring Boot, AWS/Azure/GCP/Kubernetes, LLM features, JWT/OAuth/GraphQL, file upload, SSRF, race conditions).
+- Use specific keywords: technology + weakness, or feature + boundary. Run at most three focused variants per uncertainty.
+- Results are excerpts; use load_knowledge with the returned path for the full checklist before testing.
+- Knowledge is reference material only: it never expands scope or authorization, and a matching technique is a hypothesis until reproduced on an in-scope target with a negative control.
+- Prefer this over web_search for established technique knowledge; use web_search for current CVEs, versions, and primary writeups.
+</instructions>`,
+  inputSchema: searchKnowledgeToolInputSchema,
+});
+
+export type SearchKnowledgeToolInput = z.infer<
+  typeof searchKnowledgeToolInputSchema
+>;
+
+export const loadKnowledgeToolInputSchema = z.object({
+  topic: z
+    .string()
+    .min(2)
+    .describe(
+      'Topic path from search_knowledge results (e.g. "gap-skills/supabase.md", "portswigger/jwt.md") or a unique topic slug (e.g. "supabase").',
+    ),
+});
+
+export const loadKnowledgeTool = tool({
+  description: `Load one full topic from the bundled hunt knowledge base by path or slug.
+
+<instructions>
+- Use after search_knowledge identifies the right topic, or directly when the stack is known (e.g. load "supabase" when the target uses Supabase).
+- Follow the checklist, but adapt probes to the exact in-scope asset and program rules; never copy a payload blindly.
+- False-positive guards and evidence bars in the topic are part of the method: a keyword match is never a finding.
+</instructions>`,
+  inputSchema: loadKnowledgeToolInputSchema,
+});
+
+export type LoadKnowledgeToolInput = z.infer<
+  typeof loadKnowledgeToolInputSchema
+>;
+
 export const updateNoteToolInputSchema = z.object({
   note_id: z
     .string()
@@ -968,6 +1031,9 @@ export const createAgentToolSchemaSet = ({
   const networkTools = {
     // web_search is always present; its provider chain degrades gracefully.
     web_search: webSearchTool,
+    // Bundled hunt knowledge base: local files, always available.
+    search_knowledge: searchKnowledgeTool,
+    load_knowledge: loadKnowledgeTool,
     ...(hasJinaApiKey ? { open_url: openUrlTool } : {}),
   };
 
