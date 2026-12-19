@@ -46,6 +46,14 @@ import {
   getCoarenaModelName,
   isCoarenaModelKey,
 } from "./providers/coarena-models";
+import { createAbliteratorProvider } from "./providers/abliterator";
+import {
+  ABLITERATOR_DEFAULT_CUTOFF,
+  ABLITERATOR_MODEL_KEYS,
+  ABLITERATOR_MODELS,
+  getAbliteratorModelName,
+  isAbliteratorModelKey,
+} from "./providers/abliterator-models";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -443,12 +451,18 @@ const coarenaProviders = Object.fromEntries(
   Object.keys(COARENA_MODELS).map((k) => [k, coarenaFactory(k)]),
 ) as Record<string, any>;
 
+const abliteratorFactory = createAbliteratorProvider();
+const abliteratorProviders = Object.fromEntries(
+  Object.keys(ABLITERATOR_MODELS).map((k) => [k, abliteratorFactory(k)]),
+) as Record<string, any>;
+
 const baseProviders = {
   ...buildProviderMap(createLanguageModelFactory()),
   ...buildZenFreeProviders(createLanguageModelFactory()),
   ...kiroProviders,
   ...lovableProviders,
   ...coarenaProviders,
+  ...abliteratorProviders,
   [SUBQ_MODEL_KEY]: createSubqModel(),
 } as Record<string, any>;
 
@@ -499,6 +513,10 @@ export const modelCutoffDates: Partial<Record<ModelName, string>> &
   ...Object.fromEntries(
     COARENA_MODEL_KEYS.map((key) => [key, COARENA_DEFAULT_CUTOFF]),
   ),
+  // Abliterator models, derived from the catalog (see Kiro above).
+  ...Object.fromEntries(
+    ABLITERATOR_MODEL_KEYS.map((key) => [key, ABLITERATOR_DEFAULT_CUTOFF]),
+  ),
 };
 
 export const modelDisplayNames: Record<ModelName, string> &
@@ -543,6 +561,10 @@ export const modelDisplayNames: Record<ModelName, string> &
   ...Object.fromEntries(
     COARENA_MODEL_KEYS.map((key) => [key, getCoarenaModelName(key)]),
   ),
+  // Abliterator models, derived from the catalog (see Kiro above).
+  ...Object.fromEntries(
+    ABLITERATOR_MODEL_KEYS.map((key) => [key, getAbliteratorModelName(key)]),
+  ),
 };
 
 export const getModelDisplayName = (modelName: ModelName): string => {
@@ -557,6 +579,9 @@ export const getModelDisplayName = (modelName: ModelName): string => {
   if (isLovableModelKey(modelName)) return getLovableModelName(modelName);
   // Gateway-only CoArena models absent from the static catalog get a derived label.
   if (isCoarenaModelKey(modelName)) return getCoarenaModelName(modelName);
+  // Gateway-only Abliterator models absent from the static catalog get a derived label.
+  if (isAbliteratorModelKey(modelName))
+    return getAbliteratorModelName(modelName);
   // User-configured custom provider models get a derived label.
   if (isCustomModelKey(modelName)) return getCustomModelName(modelName);
   if (
@@ -582,6 +607,7 @@ export const getModelCutoffDate = (
   if (isKiroModelKey(modelName)) return KIRO_DEFAULT_CUTOFF;
   if (isLovableModelKey(modelName)) return LOVABLE_DEFAULT_CUTOFF;
   if (isCoarenaModelKey(modelName)) return COARENA_DEFAULT_CUTOFF;
+  if (isAbliteratorModelKey(modelName)) return ABLITERATOR_DEFAULT_CUTOFF;
   if (isChatGPTModel(modelName)) return undefined;
   return modelCutoffDates[modelName];
 };
@@ -694,6 +720,10 @@ export function resolveTierToProviderKey(
   if (typeof tier === "string" && isCoarenaModelKey(tier)) {
     return tier as ModelName;
   }
+  // Direct Abliterator model selection also bypasses tier mapping.
+  if (typeof tier === "string" && isAbliteratorModelKey(tier)) {
+    return tier as ModelName;
+  }
   // Direct custom provider model selection also bypasses tier mapping.
   if (typeof tier === "string" && isCustomModelKey(tier)) {
     return tier as ModelName;
@@ -742,6 +772,10 @@ export const myProvider = {
     // CoArena models exposed but the static catalog doesn't list yet.
     if (isCoarenaModelKey(modelId)) {
       return coarenaFactory(modelId);
+    }
+    // Abliterator models exposed but the static catalog doesn't list yet.
+    if (isAbliteratorModelKey(modelId)) {
+      return abliteratorFactory(modelId);
     }
     if (isChatGPTModel(modelId)) {
       throw new Error(

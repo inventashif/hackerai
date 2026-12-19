@@ -154,6 +154,28 @@ export function isCoarenaModel(value: string | null): boolean {
 }
 
 /**
+ * Prefix for Abliterator model ids (see
+ * `lib/ai/providers/abliterator-models.ts`). Duplicated here rather than
+ * imported so this module stays free of `lib/ai/` dependencies and safe to
+ * bundle into client components, matching the `KIRO_MODEL_PREFIX` approach
+ * above.
+ */
+export const ABLITERATOR_MODEL_PREFIX = "abliterator-";
+
+/**
+ * Prefix check rather than an allowlist: Abliterator's catalog can change, so
+ * a new model there should not require a code change here. The server still
+ * resolves the concrete model, and unknown ids fail at request time.
+ */
+export function isAbliteratorModel(value: string | null): boolean {
+  return (
+    typeof value === "string" &&
+    value.startsWith(ABLITERATOR_MODEL_PREFIX) &&
+    value.length > ABLITERATOR_MODEL_PREFIX.length
+  );
+}
+
+/**
  * Prefix for user-configured custom OpenAI-compatible provider models (see
  * `lib/ai/providers/custom-openai.ts`). Duplicated here rather than imported
  * so this module stays free of `lib/ai/` dependencies and safe to bundle
@@ -309,6 +331,7 @@ export function coerceSelectedModel(
     isKiroModel(value) ||
     isLovableModel(value) ||
     isCoarenaModel(value) ||
+    isAbliteratorModel(value) ||
     isCustomModel(value) ||
     isChatGPTModel(value)
   ) {
@@ -331,6 +354,7 @@ export function isSelectedModel(value: string | null): value is SelectedModel {
       isKiroModel(value) ||
       isLovableModel(value) ||
       isCoarenaModel(value) ||
+      isAbliteratorModel(value) ||
       isCustomModel(value) ||
       isChatGPTModel(value))
   );

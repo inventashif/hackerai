@@ -22,6 +22,7 @@ import {
   type ModelName,
 } from "@/lib/ai/providers";
 import {
+  isAbliteratorModel,
   isCoarenaModel,
   isChatGPTModel,
   isCustomModel,
@@ -113,6 +114,10 @@ export function selectModel(
     return allowedSelectedModel as ModelName;
   }
   if (allowedSelectedModel && isCoarenaModel(allowedSelectedModel)) {
+    if (subscription === "free") return autoModel;
+    return allowedSelectedModel as unknown as ModelName;
+  }
+  if (allowedSelectedModel && isAbliteratorModel(allowedSelectedModel)) {
     if (subscription === "free") return autoModel;
     return allowedSelectedModel as unknown as ModelName;
   }
