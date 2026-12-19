@@ -176,6 +176,28 @@ export function isAbliteratorModel(value: string | null): boolean {
 }
 
 /**
+ * Prefix for Inferway model ids (see
+ * `lib/ai/providers/inferway-models.ts`). Duplicated here rather than
+ * imported so this module stays free of `lib/ai/` dependencies and safe to
+ * bundle into client components, matching the `KIRO_MODEL_PREFIX` approach
+ * above.
+ */
+export const INFERWAY_MODEL_PREFIX = "inferway-";
+
+/**
+ * Prefix check rather than an allowlist: Inferway's catalog can change, so
+ * a new model there should not require a code change here. The server still
+ * resolves the concrete model, and unknown ids fail at request time.
+ */
+export function isInferwayModel(value: string | null): boolean {
+  return (
+    typeof value === "string" &&
+    value.startsWith(INFERWAY_MODEL_PREFIX) &&
+    value.length > INFERWAY_MODEL_PREFIX.length
+  );
+}
+
+/**
  * Prefix for user-configured custom OpenAI-compatible provider models (see
  * `lib/ai/providers/custom-openai.ts`). Duplicated here rather than imported
  * so this module stays free of `lib/ai/` dependencies and safe to bundle
@@ -332,6 +354,7 @@ export function coerceSelectedModel(
     isLovableModel(value) ||
     isCoarenaModel(value) ||
     isAbliteratorModel(value) ||
+    isInferwayModel(value) ||
     isCustomModel(value) ||
     isChatGPTModel(value)
   ) {
@@ -355,6 +378,7 @@ export function isSelectedModel(value: string | null): value is SelectedModel {
       isLovableModel(value) ||
       isCoarenaModel(value) ||
       isAbliteratorModel(value) ||
+      isInferwayModel(value) ||
       isCustomModel(value) ||
       isChatGPTModel(value))
   );

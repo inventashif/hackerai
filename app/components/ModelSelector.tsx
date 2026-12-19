@@ -72,6 +72,7 @@ import {
   isChatGPTModel,
   isCoarenaModel,
   isCustomModel,
+  isInferwayModel,
   isKiroModel,
   toChatGPTModelKey,
 } from "@/types/chat";
@@ -206,6 +207,55 @@ function useAbliteratorModels(open: boolean, enabled: boolean) {
               id: model.id as SelectedModel,
               label: model.name.replace(/\s*\(Abliterator\)$/, ""),
               description: "Via Abliterator",
+              poweredBy: model.modelId,
+              thinking: model.supportsThinking,
+            })),
+          );
+        },
+      )
+      .catch(() => {
+        if (!cancelled) setModels([]);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, enabled]);
+
+  return { models, loading: open && enabled && models === null };
+}
+
+// ── Inferway models (fetched from /api/inferway/status) ──
+function useInferwayModels(open: boolean, enabled: boolean) {
+  const [models, setModels] = useState<ModelOption[] | null>(null);
+
+  useEffect(() => {
+    if (!open || !enabled) return;
+    let cancelled = false;
+    fetch("/api/inferway/status")
+      .then((r) =>
+        r.ok ? r.json() : Promise.reject(new Error(String(r.status))),
+      )
+      .then(
+        (json: {
+          available?: boolean;
+          models?: {
+            id: string;
+            modelId: string;
+            name: string;
+            supportsThinking: boolean;
+          }[];
+        }) => {
+          if (cancelled) return;
+          if (!json.available) {
+            setModels([]);
+            return;
+          }
+          const list = Array.isArray(json.models) ? json.models : [];
+          setModels(
+            list.map((model) => ({
+              id: model.id as SelectedModel,
+              label: model.name.replace(/\s*\(Inferway\)$/, ""),
+              description: "Via Inferway",
               poweredBy: model.modelId,
               thinking: model.supportsThinking,
             })),
@@ -556,6 +606,8 @@ const ModelOptionList = ({
   coarenaModelsLoading,
   abliteratorModels: allAbliterator,
   abliteratorModelsLoading,
+  inferwayModels: allInferway,
+  inferwayModelsLoading,
   customModels: allCustom,
   customModelsLoading,
   subqModels: allSubq,
@@ -578,6 +630,8 @@ const ModelOptionList = ({
   coarenaModelsLoading?: boolean;
   abliteratorModels?: ModelOption[] | null;
   abliteratorModelsLoading?: boolean;
+  inferwayModels?: ModelOption[] | null;
+  inferwayModelsLoading?: boolean;
   customModels?: ModelOption[] | null;
   customModelsLoading?: boolean;
   subqModels?: ModelOption[] | null;
@@ -619,6 +673,7 @@ const ModelOptionList = ({
   const kiroModels = filter("Kiro", allKiro);
   const coarenaModels = filter("CoArena", allCoarena);
   const abliteratorModels = filter("Abliterator", allAbliterator);
+  const inferwayModels = filter("Inferway", allInferway);
   const customModels = filter("Custom provider", allCustom);
   const chatGPTEnabled =
     process.env.NEXT_PUBLIC_CHATGPT_VM === "true" &&
@@ -652,11 +707,13 @@ const ModelOptionList = ({
       kiroModels,
       coarenaModels,
       abliteratorModels,
+      inferwayModels,
       customModels,
     ].some((group) => group.length) &&
     !kiroModelsLoading &&
     !coarenaModelsLoading &&
     !abliteratorModelsLoading &&
+    !inferwayModelsLoading &&
     !customModelsLoading &&
     allSubq !== null;
   return (
@@ -1057,6 +1114,38 @@ const ModelOptionList = ({
           </>
         ) : null}
 
+        {inferwayModels && inferwayModels.length > 0 ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="px-2 pt-1 pb-0.5">
+              <span className="text-[11px] font-semibold tracking-wider text-muted-foreground">
+                INFERWAY
+              </span>
+            </div>
+            {inferwayModels.map((option) => (
+              <div key={option.id}>
+                <ModelOptionButton
+                  option={option}
+                  isSelected={value === option.id}
+                  isLocked={false}
+                  isPending={false}
+                  subscription={subscription}
+                  onSelect={onSelect}
+                  mobile={mobile}
+                />
+              </div>
+            ))}
+          </>
+        ) : inferwayModelsLoading ? (
+          <>
+            <div className="my-1 border-b border-border/50" />
+            <div className="flex items-center gap-2 px-2.5 py-2 text-xs text-muted-foreground">
+              <Loader2 className="h-3 w-3 animate-spin" /> Loading Inferway
+              models…
+            </div>
+          </>
+        ) : null}
+
         {customModels && customModels.length > 0 ? (
           <>
             <div className="my-1 border-b border-border/50" />
@@ -1131,6 +1220,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
   const isKiroSelected = isKiroModel(displayValue);
   const isCoarenaSelected = isCoarenaModel(displayValue);
   const isAbliteratorSelected = isAbliteratorModel(displayValue);
+  const isInferwaySelected = isInferwayModel(displayValue);
   const isCustomSelected = isCustomModel(displayValue);
   const isChatGPTSelected = isChatGPTModel(displayValue);
   const isAuto =
@@ -1138,6 +1228,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     !isKiroSelected &&
     !isCoarenaSelected &&
     !isAbliteratorSelected &&
+    !isInferwaySelected &&
     !isCustomSelected;
 
   const options = isAgentMode(mode) ? AGENT_MODEL_OPTIONS : ASK_MODEL_OPTIONS;
@@ -1150,6 +1241,8 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     useCoarenaModels(open || isCoarenaSelected, !isFreeUser);
   const { models: abliteratorModels, loading: abliteratorModelsLoading } =
     useAbliteratorModels(open || isAbliteratorSelected, !isFreeUser);
+  const { models: inferwayModels, loading: inferwayModelsLoading } =
+    useInferwayModels(open || isInferwaySelected, !isFreeUser);
   const { models: customModels, loading: customModelsLoading } =
     useCustomModels(open, !isFreeUser);
   const subqModels = useSubqModel(open);
@@ -1164,7 +1257,10 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
         !coarenaModels.some((model) => model.id === displayValue)) ||
       (isAbliteratorSelected &&
         abliteratorModels !== null &&
-        !abliteratorModels.some((model) => model.id === displayValue))
+        !abliteratorModels.some((model) => model.id === displayValue)) ||
+      (isInferwaySelected &&
+        inferwayModels !== null &&
+        !inferwayModels.some((model) => model.id === displayValue))
     ) {
       toast.info(
         "The selected provider model is unavailable. Switched to Auto.",
@@ -1175,8 +1271,10 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     abliteratorModels,
     coarenaModels,
     displayValue,
+    inferwayModels,
     isAbliteratorSelected,
     isCoarenaSelected,
+    isInferwaySelected,
     isKiroSelected,
     kiroModels,
     onChange,
@@ -1192,6 +1290,9 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
   const selectedFromAbliterator = abliteratorModels?.find(
     (opt) => opt.id === effectiveValue,
   );
+  const selectedFromInferway = inferwayModels?.find(
+    (opt) => opt.id === effectiveValue,
+  );
   const selectedFromCustom = customModels?.find(
     (opt) => opt.id === effectiveValue,
   );
@@ -1203,6 +1304,7 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
     selectedFromKiro ??
     selectedFromCoarena ??
     selectedFromAbliterator ??
+    selectedFromInferway ??
     selectedFromCustom ??
     selectedFromSubq ??
     (isChatGPTSelected && selectedChatGPTModel
@@ -1247,7 +1349,17 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
                 .join(" "),
               poweredBy: effectiveValue.replace(/^abliterator-/, ""),
             }
-          : isCustomSelected
+          : isInferwaySelected
+            ? {
+                id: effectiveValue,
+                label: effectiveValue
+                  .replace(/^inferway-/, "")
+                  .split("-")
+                  .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+                  .join(" "),
+                poweredBy: effectiveValue.replace(/^inferway-/, ""),
+              }
+            : isCustomSelected
           ? {
               id: effectiveValue,
               label: effectiveValue
@@ -1441,6 +1553,8 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
               coarenaModelsLoading={coarenaModelsLoading}
               abliteratorModels={abliteratorModels}
               abliteratorModelsLoading={abliteratorModelsLoading}
+              inferwayModels={inferwayModels}
+              inferwayModelsLoading={inferwayModelsLoading}
               customModels={customModels}
               customModelsLoading={customModelsLoading}
               subqModels={subqModels}
@@ -1480,6 +1594,8 @@ export function ModelSelector({ value, onChange, mode }: ModelSelectorProps) {
             coarenaModelsLoading={coarenaModelsLoading}
             abliteratorModels={abliteratorModels}
             abliteratorModelsLoading={abliteratorModelsLoading}
+            inferwayModels={inferwayModels}
+            inferwayModelsLoading={inferwayModelsLoading}
             customModels={customModels}
             customModelsLoading={customModelsLoading}
             subqModels={subqModels}

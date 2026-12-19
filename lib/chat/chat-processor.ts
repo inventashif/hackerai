@@ -24,6 +24,7 @@ import {
 import {
   isAbliteratorModel,
   isCoarenaModel,
+  isInferwayModel,
   isChatGPTModel,
   isCustomModel,
   isKiroModel,
@@ -126,6 +127,10 @@ export function selectModel(
     return allowedSelectedModel as unknown as ModelName;
   }
   if (allowedSelectedModel && isAbliteratorModel(allowedSelectedModel)) {
+    if (subscription === "free") return autoModel;
+    return allowedSelectedModel as unknown as ModelName;
+  }
+  if (allowedSelectedModel && isInferwayModel(allowedSelectedModel)) {
     if (subscription === "free") return autoModel;
     return allowedSelectedModel as unknown as ModelName;
   }

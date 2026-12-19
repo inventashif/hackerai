@@ -54,6 +54,14 @@ import {
   getAbliteratorModelName,
   isAbliteratorModelKey,
 } from "./providers/abliterator-models";
+import { createInferwayProvider } from "./providers/inferway";
+import {
+  INFERWAY_DEFAULT_CUTOFF,
+  INFERWAY_MODEL_KEYS,
+  INFERWAY_MODELS,
+  getInferwayModelName,
+  isInferwayModelKey,
+} from "./providers/inferway-models";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -456,6 +464,11 @@ const abliteratorProviders = Object.fromEntries(
   Object.keys(ABLITERATOR_MODELS).map((k) => [k, abliteratorFactory(k)]),
 ) as Record<string, any>;
 
+const inferwayFactory = createInferwayProvider();
+const inferwayProviders = Object.fromEntries(
+  Object.keys(INFERWAY_MODELS).map((k) => [k, inferwayFactory(k)]),
+) as Record<string, any>;
+
 const baseProviders = {
   ...buildProviderMap(createLanguageModelFactory()),
   ...buildZenFreeProviders(createLanguageModelFactory()),
@@ -463,6 +476,7 @@ const baseProviders = {
   ...lovableProviders,
   ...coarenaProviders,
   ...abliteratorProviders,
+  ...inferwayProviders,
   [SUBQ_MODEL_KEY]: createSubqModel(),
 } as Record<string, any>;
 
@@ -517,6 +531,10 @@ export const modelCutoffDates: Partial<Record<ModelName, string>> &
   ...Object.fromEntries(
     ABLITERATOR_MODEL_KEYS.map((key) => [key, ABLITERATOR_DEFAULT_CUTOFF]),
   ),
+  // Inferway models, derived from the catalog (see Kiro above).
+  ...Object.fromEntries(
+    INFERWAY_MODEL_KEYS.map((key) => [key, INFERWAY_DEFAULT_CUTOFF]),
+  ),
 };
 
 export const modelDisplayNames: Record<ModelName, string> &
@@ -565,6 +583,10 @@ export const modelDisplayNames: Record<ModelName, string> &
   ...Object.fromEntries(
     ABLITERATOR_MODEL_KEYS.map((key) => [key, getAbliteratorModelName(key)]),
   ),
+  // Inferway models, derived from the catalog (see Kiro above).
+  ...Object.fromEntries(
+    INFERWAY_MODEL_KEYS.map((key) => [key, getInferwayModelName(key)]),
+  ),
 };
 
 export const getModelDisplayName = (modelName: ModelName): string => {
@@ -582,6 +604,8 @@ export const getModelDisplayName = (modelName: ModelName): string => {
   // Gateway-only Abliterator models absent from the static catalog get a derived label.
   if (isAbliteratorModelKey(modelName))
     return getAbliteratorModelName(modelName);
+  // Gateway-only Inferway models absent from the static catalog get a derived label.
+  if (isInferwayModelKey(modelName)) return getInferwayModelName(modelName);
   // User-configured custom provider models get a derived label.
   if (isCustomModelKey(modelName)) return getCustomModelName(modelName);
   if (
@@ -608,6 +632,7 @@ export const getModelCutoffDate = (
   if (isLovableModelKey(modelName)) return LOVABLE_DEFAULT_CUTOFF;
   if (isCoarenaModelKey(modelName)) return COARENA_DEFAULT_CUTOFF;
   if (isAbliteratorModelKey(modelName)) return ABLITERATOR_DEFAULT_CUTOFF;
+  if (isInferwayModelKey(modelName)) return INFERWAY_DEFAULT_CUTOFF;
   if (isChatGPTModel(modelName)) return undefined;
   return modelCutoffDates[modelName];
 };
@@ -724,6 +749,10 @@ export function resolveTierToProviderKey(
   if (typeof tier === "string" && isAbliteratorModelKey(tier)) {
     return tier as ModelName;
   }
+  // Direct Inferway model selection also bypasses tier mapping.
+  if (typeof tier === "string" && isInferwayModelKey(tier)) {
+    return tier as ModelName;
+  }
   // Direct custom provider model selection also bypasses tier mapping.
   if (typeof tier === "string" && isCustomModelKey(tier)) {
     return tier as ModelName;
@@ -776,6 +805,10 @@ export const myProvider = {
     // Abliterator models exposed but the static catalog doesn't list yet.
     if (isAbliteratorModelKey(modelId)) {
       return abliteratorFactory(modelId);
+    }
+    // Inferway models exposed but the static catalog doesn't list yet.
+    if (isInferwayModelKey(modelId)) {
+      return inferwayFactory(modelId);
     }
     if (isChatGPTModel(modelId)) {
       throw new Error(
